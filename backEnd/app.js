@@ -1,10 +1,6 @@
 require('dotenv').config()
 const path = require('path')
 require('./config/jwt')
-// Não iniciar produção com os JSON dentro da pasta substituída no deploy.
-if (process.env.NODE_ENV === 'production' && (!process.env.DATA_DIR || !path.isAbsolute(process.env.DATA_DIR))) {
-    throw new Error('Configure DATA_DIR absoluto em armazenamento persistente antes de publicar.')
-}
 const express = require('express')
 const cors = require('cors')
 
@@ -18,7 +14,7 @@ const agendamentoRoutes = require('./routes/agendamentoRoutes')
 const app = express()
 
 app.use(cors())
-app.use(express.json())
+app.use(express.json({limit: '16kb'}))
 
 app.use('/servicos', servicoRoutes)
 app.use('/colaboradores', colaboradorRoutes)
@@ -30,7 +26,22 @@ app.use('/agendamentos', agendamentoRoutes)
 // Serve somente o front-end, sem expor código ou arquivos de dados.
 app.use(express.static(path.join(__dirname, '../frontEnd')))
 
+// Mensagens de erro não expõem SQL, registros pessoais ou credenciais.
+app.use((erro, request, response, next) => {
+    const codigo = erro.status >= 400 && erro.status < 500 ? erro.status : 503
+    console.error('Falha na requisição:', erro.code || erro.type || 'ERRO_INTERNO')
+    response.status(codigo).json({status: false, message: codigo < 500 ? 'Requisição inválida.' : 'Serviço temporariamente indisponível. Tente novamente.'})
+})
+
+const store = require('./model/registroStore')
 const porta = process.env.PORT || 8080
-app.listen(porta, '0.0.0.0', function () {
-    console.log(`EL LOBO iniciado na porta ${porta}`)
+// Só aceitar pedidos depois de conectar, criar as tabelas e concluir a inicialização.
+store.inicializar().then(() => {
+    app.listen(porta, '0.0.0.0', function () {
+        console.log(`EL LOBO iniciado na porta ${porta} com persistência MySQL`)
+    })
+}).catch(async erro => {
+    console.error('Não foi possível iniciar o MySQL:', erro.code || 'CONFIGURACAO_INVALIDA')
+    await store.pool.end()
+    process.exitCode = 1
 })

@@ -24,7 +24,7 @@ const listarColaboradores = async function (request, response) {
 const loginColaborador = async function (request, response) {
     const { email, senha } = request.body
 
-    if (!email || !senha) {
+    if (typeof email !== 'string' || typeof senha !== 'string' || !email || !senha) {
         return response.status(400).json({
             status: false,
             message: 'Email e senha são obrigatórios.'
@@ -70,7 +70,7 @@ const loginColaborador = async function (request, response) {
     })
 }
 
-module.exports = {
+module.exports = require('../middlewares/assincrono')({
     listarColaboradores,
     loginColaborador
-}
+})

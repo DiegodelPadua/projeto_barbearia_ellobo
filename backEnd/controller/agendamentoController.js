@@ -62,8 +62,13 @@ const criarAgendamento = async function(request, response){
         })
     }
 
+    const disponibilidade = await require('../model/disponibilidade').consultar(data)
+    if (!disponibilidade.horariosDisponiveis.includes(horario)) {
+        return response.status(409).json({message: 'Este horário não está disponível.'})
+    }
+
     const novoAgendamento = {
-        id: Date.now(),
+        id: require('../config/id')(),
 
         cliente: {
             id: cliente.id,
@@ -146,11 +151,16 @@ const reagendarAgendamento = async function(request, response){
 
     const agendamentoExiste = await agendamentoDAO.buscarAgendamentoPorDataHorario(data, horario)
 
-    if(agendamentoExiste && agendamentoExiste.statusAgendamento !== 'cancelado'){
+    if(agendamentoExiste && String(agendamentoExiste.id) !== String(id) && agendamentoExiste.statusAgendamento !== 'cancelado'){
         return response.status(409).json({
             status: false,
             message: 'Este horário já possui agendamento.'
         })
+    }
+
+    const disponibilidade = await require('../model/disponibilidade').consultar(data, id)
+    if (!disponibilidade.horariosDisponiveis.includes(horario)) {
+        return response.status(409).json({message: 'Este horário não está disponível.'})
     }
 
     const resultado = await agendamentoDAO.reagendarAgendamento(id, data, horario)
@@ -189,10 +199,10 @@ const deletarAgendamento = async function(request, response){
     })
 }
 
-module.exports = {
+module.exports = require('../middlewares/assincrono')({
     listarAgendamentos,
     criarAgendamento,
     cancelarAgendamento,
     reagendarAgendamento,
     deletarAgendamento 
-}
+})

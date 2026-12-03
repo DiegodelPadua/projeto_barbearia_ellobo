@@ -4,7 +4,9 @@
   "main": "index.js",
   "scripts": {
     "start": "node backEnd/app.js",
-    "postinstall": "npm ci --prefix backEnd --omit=dev"
+    "postinstall": "npm ci --prefix backEnd --omit=dev",
+    "test": "npm test --prefix backEnd",
+    "importar-json": "node backEnd/scripts/importar-json.js"
   },
   "keywords": [],
   "author": "",

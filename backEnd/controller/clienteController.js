@@ -9,7 +9,7 @@ const criarConta = async function (request, response) {
 
     const { nome, email, telefone, senha } = request.body
 
-    if (!nome || !email || !telefone || !senha) {
+    if (![nome, email, telefone, senha].every(valor => typeof valor === 'string' && valor.trim()) || email.length > 254 || senha.length > 72) {
         return response.status(400).json({
             status: false,
             message: 'Nome, email, telefone e senha são obrigatórios.'
@@ -28,7 +28,7 @@ const criarConta = async function (request, response) {
     const senhaCriptografada = await bcrypt.hash(senha, 10)
 
     const novoCliente = {
-        id: Date.now(),
+        id: require('../config/id')(),
         nome,
         email,
         telefone,
@@ -37,6 +37,8 @@ const criarConta = async function (request, response) {
     }
 
     const resultado = await clienteDAO.insertCliente(novoCliente)
+
+    if (resultado === 'duplicado') return response.status(409).json({message: 'Este email já está cadastrado.'})
 
     if (resultado) {
         return response.status(201).json({
@@ -61,7 +63,7 @@ const criarConta = async function (request, response) {
 const loginCliente = async function (request, response) {
     const { email, senha } = request.body
 
-    if (!email || !senha) {
+    if (typeof email !== 'string' || typeof senha !== 'string' || !email || !senha) {
         return response.status(400).json({
             status: false,
             message: 'Email e senha são obrigatórios.'
@@ -121,8 +123,8 @@ const listarClientes = async function (request, response) {
     })
 }
 
-module.exports = {
+module.exports = require('../middlewares/assincrono')({
     criarConta,
     loginCliente,
     listarClientes
-}
+})

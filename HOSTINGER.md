@@ -1,57 +1,98 @@
-# Publicação do EL LOBO na Hostinger
+# Publicar EL LOBO como Web App Node.js com MySQL
 
-Esta branch prepara uma Web App Node.js. A publicação na conta Hostinger ainda não foi executada.
+O armazenamento foi adaptado ao MySQL porque a Hostinger não garante uma pasta local persistente entre deploys de Web Apps Node.js. DATA_DIR não é mais utilizado. Não usar public_html ou hbuilds para armazenar dados de clientes.
 
-## Configuração da aplicação
+## Configuração da aplicação na Hostinger
 
-- Repositório: `DiegodelPadua/projeto_barbearia_ellobo`.
-- Branch de preparação: `codex/preparar-hostinger`.
-- Diretório raiz: raiz do repositório (não selecionar somente `backEnd`, pois o servidor também publica `frontEnd`).
-- Node.js: 22 LTS ou 24 LTS, conforme disponível no painel.
-- Instalação: `npm ci` na raiz. O postinstall instala as dependências do back-end.
-- Build: não há compilação de front-end. Se o painel exigir um comando de build, usar `node --check backEnd/app.js`.
-- Inicialização: `npm start`. Caso o painel peça diretamente o arquivo de entrada, usar `backEnd/app.js`.
-- Porta: o processo usa `PORT` fornecida pela hospedagem; o padrão local é 8080.
-- Página pública: `/`. Administração: `/admin.html`.
-- As páginas e a API usam o mesmo domínio; abrir o front-end pelo servidor Node.js, em vez do Live Server.
+- Repositório: DiegodelPadua/projeto_barbearia_ellobo.
+- Branch: codex/preparar-hostinger.
+- Aplicação Express; Node.js 22.x ou 24.x; npm.
+- Diretório raiz: ./ (o servidor entrega também a pasta frontEnd).
+- Arquivo de entrada: backEnd/app.js. Se solicitar comando: npm start.
+- Instalação na raiz: npm ci. O postinstall instala as dependências do back-end.
+- Não há compilação do front-end. Se exigir comando de build: node --check backEnd/app.js.
+- A porta vem de PORT, fornecida pelo serviço. O padrão local é 8080.
+- Página inicial: /. Painel administrativo: /admin.html.
 
-## Variáveis de ambiente
+## As dez variáveis de ambiente
 
-Cadastrar os valores somente no painel privado da hospedagem. Nunca enviar os valores reais ao GitHub ou ao chat.
+Preencher em Configurações de compilação → Editar → Variáveis de ambiente. Usar os dados reais do painel do banco, sem inserir credenciais no GitHub ou no chat.
 
-- `NODE_ENV=production`
-- `TZ=America/Sao_Paulo`
-- `JWT_SECRET`: chave aleatória nova, mínimo 32 caracteres. Gerar localmente com `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`.
-- `ADMIN_EMAIL`: email para acesso administrativo.
-- `ADMIN_PASSWORD`: senha NOVA com pelo menos 16 caracteres, diferente da senha já presente no repositório público. Em produção o login usa estas variáveis, em vez da senha do JSON.
-- `DATA_DIR`: caminho absoluto de uma pasta persistente, com leitura e escrita pelo processo Node.js, preservada após deploy e rollback.
+| Chave | Valor |
+| --- | --- |
+| NODE_ENV | production |
+| TZ | America/Sao_Paulo |
+| JWT_SECRET | Chave aleatória com pelo menos 32 caracteres |
+| ADMIN_EMAIL | Email para entrar no painel administrativo |
+| ADMIN_PASSWORD | Senha administrativa NOVA com pelo menos 16 caracteres |
+| DB_HOST | Nome do servidor MySQL mostrado no painel, sem presumir localhost |
+| DB_PORT | Porta mostrada no painel (normalmente 3306) |
+| DB_NAME | Nome completo do banco, incluindo o prefixo da conta |
+| DB_USER | Nome completo do usuário MySQL |
+| DB_PASSWORD | Senha do usuário MySQL; pode ser diferente de ADMIN_PASSWORD |
 
-A aplicação recusa iniciar em produção sem as variáveis obrigatórias. Os tokens anteriores deixam de funcionar após mudar JWT_SECRET: fazer login novamente.
+Gerar JWT_SECRET no terminal local com:
 
-## Dados persistentes: confirmar antes de receber clientes
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
 
-Não basta confirmar que o plano executa Node.js. Verificar na documentação ou suporte da Hostinger se a Web App permite uma pasta de dados gravável que seja mantida entre deploys, e qual é seu caminho absoluto. Não presumir que a pasta do código permanece intacta após uma atualização.
+Remover DATA_DIR se estiver cadastrado. As senhas antigas do repositório público não devem ser reutilizadas. Em produção o login administrativo usa somente ADMIN_EMAIL e ADMIN_PASSWORD do ambiente.
 
-A pasta DATA_DIR deve conter seis arquivos JSON válidos: `clientes.json`, `colaboradores.json`, `agendamentos.json`, `bloqueios.json`, `servicos.json` e `horarios.json`. A configuração apenas escolhe o caminho: não copia nem migra dados automaticamente. Preservar os dados atuais e manter backup antes de qualquer migração. Para uma instalação nova, clientes/agendamentos/bloqueios podem começar como listas vazias, mas a decisão deve ser explícita; não sobrescrever uma instalação existente.
+Se o provedor oferecer TLS válido, habilitar DB_SSL=true. Não desabilitar a verificação do certificado. Para servidores MySQL caching_sha2_password sem TLS, o driver pode exigir DB_SERVER_PUBLIC_KEY com a chave pública RSA obtida e confirmada diretamente com o provedor; a recuperação automática de chave não é habilitada.
 
-Se Web Apps não oferecer armazenamento persistente adequado, será necessário decidir entre uma base persistente (por exemplo, banco incluído no plano) e uma VPS. Essa mudança de armazenamento ainda não foi feita.
+## O que acontece no primeiro início
 
-Para JSON, executar somente UM processo/instância Node.js. A proteção contra conflito de horários atua dentro de um processo; não oferece transações entre múltiplos processos. Configurar backup dos seis arquivos fora da pasta de deploy e testar restauração. A escrita JSON ainda não é transacional nem atômica contra interrupção de energia/processo; a versão atual também precisa de revisão adicional das regras de disponibilidade no servidor e entradas antes de produção com clientes reais.
+A aplicação primeiro conecta ao banco e cria duas tabelas próprias, el_lobo_registros e el_lobo_meta, se ainda não existirem. O usuário MySQL precisa poder criar tabelas e executar SELECT, INSERT, UPDATE e DELETE nessas tabelas.
 
-O repositório público já contém registros de cadastro e uma credencial administrativa. Não reutilizar a senha publicada. Remover esses dados do histórico exige trabalho separado, preservando backup e com decisão explícita do responsável; esta branch não apaga os dados existentes.
+Os registros mantêm o formato esperado pelo front-end, mas ficam em coluna JSON do MySQL, não em arquivos do servidor. Clientes, colaboradores, serviços, horários, bloqueios e agendamentos usam o banco. Índices únicos garantem um email por cliente e um agendamento confirmado por data/horário, inclusive com vários processos.
 
-## Verificação na Hostinger
+Em banco novo, carrega somente serviços e horários do projeto uma única vez. Clientes, colaboradores, agendamentos e bloqueios começam vazios. Os JSON antigos não são apagados ou modificados, nem são importados automaticamente. Definir com o responsável se os registros antigos são de teste ou se precisam de migração ANTES da primeira implantação. Não implantar uma instalação vazia se for necessário importar os dados existentes para o mesmo banco: usar a importação descrita abaixo primeiro.
 
-1. Criar uma aplicação separada do site já hospedado e usar URL temporária para validação.
-2. Confirmar persistência e preparar DATA_DIR com backup. Configurar variáveis privadas.
-3. Implantar esta branch e conferir logs de inicialização.
-4. Testar página inicial, cadastro, login, reserva, Meus Agendamentos, reagendamento, cancelamento e painel administrativo.
-5. Com dois clientes de teste, confirmar que um não consegue consultar ou alterar reservas do outro.
-6. Reiniciar a aplicação e executar novo deploy de teste: os registros devem continuar presentes nas duas situações. Um teste local de reinício não comprova a persistência do serviço Hostinger.
-7. Só após validar armazenamento e fluxos, vincular o domínio do EL LOBO e verificar HTTPS. Não alterar o domínio do site já hospedado para fazer esse teste.
+Novos deploys não recarregam os dados iniciais, não restauram serviços apagados e não sobrescrevem alterações feitas no painel.
 
-## Validação realizada no ambiente de desenvolvimento
+## Importação opcional dos JSON existentes
 
-Instalação limpa das dependências do back-end; verificação de sintaxe dos JavaScript alterados; testes HTTP com JSON sintético isolado para páginas, login administrativo, cadastro com JWT, endpoints protegidos, identidade do cliente derivada do token, isolamento de leitura e alteração entre dois clientes, cancelamento/reagendamento autorizados, omissão de senhas na listagem e manutenção de dados após reinício local. Oito pedidos concorrentes para o mesmo horário produziram uma reserva e sete respostas de conflito.
+Somente se houver registros que devam ser preservados. Fazer backup privado dos seis JSON e um backup do banco. Importar antes de iniciar a aplicação, em um banco EL LOBO ainda vazio. Não disponibilizar backups ou senhas no repositório público.
 
-Essas verificações não substituem testes no serviço Hostinger nem uma auditoria completa de segurança. A branch é uma preparação para publicação, não uma declaração de prontidão para produção.
+A pasta de backup precisa conter clientes.json, colaboradores.json, servicos.json, horarios.json, bloqueios.json e agendamentos.json. Validar primeiro, sem acessar o banco:
+
+```sh
+npm run importar-json -- --dir /caminho/do/backup-json
+```
+
+Configurar as variáveis DB_* no ambiente privado do computador que fará a importação. Se ele for externo à Hostinger, confirmar no provedor o acesso de rede e permitir somente o IP necessário. Não usar liberação ampla de IPs como padrão.
+
+Para efetivar no destino vazio:
+
+```sh
+npm run importar-json -- --dir /caminho/do/backup-json --confirmar
+```
+
+O importador preserva os IDs e hashes bcrypt dos clientes, converte senhas de colaboradores em texto para hashes bcrypt e grava todos os registros em uma transação. Se houver conflito, reverte as inserções. Recusa importar sobre tabelas já inicializadas ou com registros. Não executa DROP, TRUNCATE, REPLACE nem limpa dados existentes. Nunca executar comandos manuais para contornar essa proteção em um banco com dados reais; nesse caso planejar a migração com backup e revisão.
+
+## Primeira implantação e teste
+
+1. Conferir branch, arquivo de entrada e as dez variáveis no resumo da Hostinger. Usar o domínio temporário para testes.
+2. Definir se os dados antigos serão importados. Se sim, concluir a importação antes da primeira inicialização.
+3. Implantar e abrir os logs. A mensagem de sucesso inclui "com persistência MySQL". O servidor não recebe pedidos antes de concluir a conexão e a inicialização.
+4. Se houver erro de conexão, conferir DB_HOST, DB_PORT, DB_NAME, DB_USER e senha no painel privado. Confirmar com a Hostinger a conectividade entre o servidor da Web App e o servidor MySQL. Não presumir que a conexão de uma Web App é local; se precisar de acesso externo, usar somente o IP de saída confirmado pelo provedor.
+5. Abrir /admin.html e entrar com as credenciais do ambiente. Conferir serviços e configurar dias e horários de atendimento. O padrão do projeto atende somente sexta-feira; ajustar antes de convidar clientes.
+6. Criar dois clientes de teste. Testar reserva, Meus Agendamentos, reagendamento e cancelamento; um cliente não deve consultar ou alterar reservas de outro.
+7. Conferir painel, bloqueios, lista de clientes e financeiro.
+8. Executar um novo deploy e verificar que clientes, serviços, configurações e reservas permanecem no banco.
+9. Confirmar backups e restauração do MySQL no plano. Só então vincular ellobobarbershop.com, conferir HTTPS e concluir a verificação de email do domínio. Não remover o site PHP/HTML antigo sem backup e sem confirmar a troca.
+
+## Validação automatizada
+
+A suíte de integração usa um servidor MySQL de teste explicitamente selecionado, cria bancos isolados com prefixo ellobo_test_ e os remove ao final. Nunca usa DB_NAME de produção. O usuário de teste precisa poder criar e remover esses bancos temporários. Não executar contra o servidor real da Hostinger.
+
+```sh
+TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=33316 TEST_DB_USER=usuario_teste TEST_DB_PASSWORD=senha_teste npm test
+```
+
+Para MySQL 8 com autenticação RSA sem TLS, usar TEST_DB_SERVER_PUBLIC_KEY_FILE apontando para a chave pública confirmada do servidor local de teste.
+
+A suíte verifica páginas, login, cadastro, unicidade de emails, isolamento entre clientes, CRUD administrativo, bloqueios, horários, validação de disponibilidade, cancelamento, reagendamento, persistência após reinício, inicialização única e importação transacional. Doze pedidos concorrentes em duas instâncias resultam em apenas uma reserva confirmada.
+
+As verificações locais não comprovam a conectividade com a conta Hostinger; essa etapa depende dos logs da primeira implantação. Nenhuma credencial real do usuário é utilizada nos testes.
