@@ -110,3 +110,32 @@ As verificações locais não comprovam a conectividade com a conta Hostinger; e
 Após implantar essa atualização, sair e entrar novamente nas contas. Nenhuma tabela ou registro é apagado pela atualização de autenticação.
 
 Na instalação atual, o suporte da Hostinger confirmou DB_HOST=127.0.0.1 para a conexão interna. Manter conexões externas desativadas; não substituir o host por srv887.hstgr.io, destinado à conexão remota, sem orientação do provedor.
+
+## Confirmação de novos agendamentos por email
+
+O layout administrativo é responsivo e os botões de navegação abrem somente uma seção por vez. A mudança mantém a identidade preta/dourada e as ações existentes.
+
+O envio de confirmação é opcional e permanece desligado por padrão. Para Gmail:
+
+1. Na conta Google que será remetente, habilitar a verificação em duas etapas.
+2. Abrir https://myaccount.google.com/apppasswords e criar uma senha de app para EL LOBO. Se essa opção não estiver disponível, verificar as políticas da conta Google ou utilizar uma caixa SMTP da Hostinger.
+3. Cadastrar na Hostinger, nas variáveis privadas da Web App:
+
+| Chave | Valor |
+| --- | --- |
+| EMAIL_ENABLED | true |
+| SMTP_HOST | smtp.gmail.com |
+| SMTP_PORT | 465 |
+| SMTP_USER | Endereço Gmail que envia as mensagens |
+| SMTP_PASS | Senha de app gerada pelo Google, sem os espaços de apresentação |
+| EMAIL_ADMIN_TO | Endereço que receberá os alertas administrativos |
+
+Não publicar a senha de app no GitHub ou enviá-la no chat. SMTP_USER pode ser o mesmo endereço de EMAIL_ADMIN_TO. Não alterar ADMIN_PASSWORD ou DB_PASSWORD para configurar emails. Para uma caixa Hostinger, usar o servidor e a porta SMTP confirmados pelo provedor (465 com TLS ou 587 com STARTTLS).
+
+O deploy cria a tabela adicional el_lobo_emails, sem remover ou alterar os registros da agenda. Com o envio habilitado e os campos SMTP válidos, um novo agendamento confirmado insere dois avisos na mesma transação: um para o cliente e outro para o administrador. O email inclui serviço, data, horário, valor e código; o aviso administrativo também inclui nome e telefone do cliente.
+
+A fila é processada a cada cinco segundos. Falhas SMTP não cancelam reservas; há até cinco tentativas por mensagem, com espera crescente. A fila persiste entre deploys e usa uma trava temporária para evitar processamento simultâneo por vários servidores. Como em filas de entrega pelo menos uma vez, uma interrupção após o servidor SMTP aceitar a mensagem e antes de salvar o resultado pode causar repetição. O aceite SMTP não garante chegada à caixa principal; verificar Spam e limites da conta Gmail.
+
+Emails desativados não geram avisos retroativos quando o envio é ativado. Cancelamentos e reagendamentos continuam funcionando, mas não geram emails nesta versão, que confirma apenas novas reservas. Para habilitar com segurança, concluir a configuração SMTP, implantar e realizar um agendamento de teste com um endereço próprio; verificar as duas caixas e os logs da aplicação. Se SMTP estiver incompleto, a aplicação mantém o envio desligado e informa isso nos logs, preservando o funcionamento da agenda.
+
+A fila pode ser inspecionada pelo phpMyAdmin, na tabela el_lobo_emails, pelos campos estado, tentativas e ultimo_erro. Os logs registram apenas códigos de falha, sem senhas ou conteúdo das mensagens. Estados possíveis: pendente, processando, enviado e falhou.

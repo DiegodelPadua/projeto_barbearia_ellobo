@@ -14,7 +14,7 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
     const banco = `ellobo_test_${Date.now()}`
     await conexao.query(`CREATE DATABASE \`${banco}\` CHARACTER SET utf8mb4`)
     const processos = []
-    const ambiente = {...process.env, NODE_ENV: 'production', JWT_SECRET: 'test-only-key-000000000000000000000000000000000',
+    const ambiente = {...process.env, EMAIL_ENABLED: 'false', NODE_ENV: 'production', JWT_SECRET: 'test-only-key-000000000000000000000000000000000',
         ADMIN_EMAIL: 'admin@example.test', ADMIN_PASSWORD: 'test-only-admin-password-123456',
         DB_HOST: process.env.TEST_DB_HOST, DB_PORT: process.env.TEST_DB_PORT || '3306',
         DB_SERVER_PUBLIC_KEY: chavePublica || '', DB_USER: process.env.TEST_DB_USER, DB_PASSWORD: process.env.TEST_DB_PASSWORD, DB_NAME: banco}
@@ -184,6 +184,21 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
             await conexao.query(`DROP DATABASE \`${bancoImportacao}\``)
             fs.rmSync(diretorio, {recursive: true})
         }
+    })
+
+    await t.test('fila de email: cliente e admin, rollback e nova tentativa sem perder reserva', async () => {
+        const codigo = await new Promise(resolve => {
+            const processo = spawn(process.execPath, ['test/email-fila-helper.cjs'], {
+                cwd: path.join(__dirname, '..'),
+                env: {...ambiente, EMAIL_ENABLED: 'true', SMTP_HOST: 'localhost', SMTP_PORT: '465',
+                    SMTP_USER: 'remetente@example.test', SMTP_PASS: 'somente-teste', EMAIL_ADMIN_TO: 'admin@example.test'},
+                stdio: ['ignore', 'ignore', 'pipe']
+            })
+            let erros = ''
+            processo.stderr.on('data', dados => {erros += dados.toString()})
+            processo.once('exit', codigo => resolve({codigo, erros}))
+        })
+        assert.equal(codigo.codigo, 0, codigo.erros)
     })
 
 })

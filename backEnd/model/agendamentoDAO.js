@@ -11,7 +11,11 @@ async function gravar(acao) {
 
 module.exports = {
     selectAgendamentos: () => store.listar('agendamentos'),
-    insertAgendamento: registro => gravar(() => store.inserir('agendamentos', registro)),
+    insertAgendamento: registro => gravar(() => store.transacao(async conexao => {
+        await store.inserir('agendamentos', registro, conexao)
+        await require('../services/avisosEmail').enfileirar(conexao, registro)
+        return true
+    })),
     buscarAgendamentoPorDataHorario: async (data, horario) => {
         const [linhas] = await store.pool.execute(
             'SELECT conteudo FROM el_lobo_registros WHERE tipo = ? AND reserva_confirmada = ?',

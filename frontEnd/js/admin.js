@@ -120,6 +120,29 @@ async function requisicaoAPI(url, opcoes = {}) {
         location.reload()
     })
 
+    // Apenas uma seção aberta por vez; aria-expanded também acompanha o estado visual.
+    const secoes = [
+        [secaoClientes, btnClientes], [secaoServicos, btnGerenciarServicos],
+        [secaoHorarios, btnGerenciarHorarios], [secaoBloqueios, btnGerenciarBloqueios],
+        [secaoAgendamentos, btnVerAgendamentos], [secaoAgendaMes, btnAgendaMes]
+    ]
+    secoes.forEach(([secao, botao]) => {
+        botao.setAttribute('aria-controls', secao.id)
+        botao.setAttribute('aria-expanded', 'false')
+    })
+    function alternarSecao(secaoAlvo) {
+        const abrir = secaoAlvo.classList.contains('escondido')
+        secoes.forEach(([secao, botao]) => {
+            const ativa = abrir && secao === secaoAlvo
+            secao.classList.toggle('escondido', !ativa)
+            botao.setAttribute('aria-expanded', String(ativa))
+            botao.closest('.admin-card').classList.toggle('is-active', ativa)
+        })
+        if (abrir) {
+            secaoAlvo.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'})
+        }
+    }
+
     function abrirPainel(){
         areaLoginAdmin.classList.add('escondido')
         painelAdmin.classList.remove('escondido')
@@ -129,7 +152,7 @@ async function requisicaoAPI(url, opcoes = {}) {
 
     btnGerenciarServicos.addEventListener('click', function(){
 
-    secaoServicos.classList.toggle('escondido')
+    alternarSecao(secaoServicos)
 
     carregarServicosAdmin()
 
@@ -290,7 +313,7 @@ async function requisicaoAPI(url, opcoes = {}) {
     }
 
     btnGerenciarHorarios.addEventListener('click', function(){
-        secaoHorarios.classList.toggle('escondido')
+        alternarSecao(secaoHorarios)
         carregarHorariosAdmin()
     })
 
@@ -309,6 +332,7 @@ async function requisicaoAPI(url, opcoes = {}) {
                 item.innerHTML = `
                     <strong>${escaparHTML(horario.diaSemana)}</strong>
 
+                    <label class="campo-horario">Início
                     <input 
                         type="time"
                         id="inicio-${horario.id}"
@@ -316,6 +340,8 @@ async function requisicaoAPI(url, opcoes = {}) {
                         ${!horario.trabalha ? 'disabled' : ''}
                     >
 
+                    </label>
+                    <label class="campo-horario">Fim
                     <input 
                         type="time"
                         id="fim-${horario.id}"
@@ -323,6 +349,8 @@ async function requisicaoAPI(url, opcoes = {}) {
                         ${!horario.trabalha ? 'disabled' : ''}
                     >
 
+                    </label>
+                    <label class="campo-horario">Intervalo
                     <select id="intervalo-${horario.id}">
                         <option value="15" ${horario.intervalo == 15 ? 'selected' : ''}>15 min</option>
                         <option value="30" ${horario.intervalo == 30 ? 'selected' : ''}>30 min</option>
@@ -330,6 +358,8 @@ async function requisicaoAPI(url, opcoes = {}) {
                         <option value="60" ${horario.intervalo == 60 ? 'selected' : ''}>60 min</option>
                     </select>
 
+                    </label>
+                    <label class="campo-horario">Atendimento
                     <select 
                         id="trabalha-${horario.id}"
                         onchange="toggleHorario(${horario.id})"
@@ -343,6 +373,7 @@ async function requisicaoAPI(url, opcoes = {}) {
                         </option>
                     </select>
 
+                    </label>
                     <button onclick="salvarHorario(${horario.id})">
                         Salvar
                     </button>
@@ -408,7 +439,7 @@ async function requisicaoAPI(url, opcoes = {}) {
     }
 
     btnGerenciarBloqueios.addEventListener('click', function(){
-        secaoBloqueios.classList.toggle('escondido')
+        alternarSecao(secaoBloqueios)
         carregarBloqueiosAdmin()
     })
     
@@ -558,12 +589,12 @@ async function requisicaoAPI(url, opcoes = {}) {
         }
     }
     btnVerAgendamentos.addEventListener('click', function(){
-        secaoAgendamentos.classList.toggle('escondido')
+        alternarSecao(secaoAgendamentos)
     })
 
     btnClientes.addEventListener('click', function(){
 
-        secaoClientes.classList.toggle('escondido')
+        alternarSecao(secaoClientes)
 
         carregarClientes()
 
@@ -582,7 +613,7 @@ async function requisicaoAPI(url, opcoes = {}) {
 
     btnAgendaMes.addEventListener('click', function(){
 
-        secaoAgendaMes.classList.toggle('escondido')
+        alternarSecao(secaoAgendaMes)
 
         carregarAgendaMes()
 

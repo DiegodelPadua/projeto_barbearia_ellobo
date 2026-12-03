@@ -46,6 +46,7 @@ const store = require('./model/registroStore')
 const porta = process.env.PORT || 8080
 // Só aceitar pedidos depois de conectar, criar as tabelas e concluir a inicialização.
 store.inicializar().then(() => {
+    require('./services/avisosEmail').iniciar()
     app.listen(porta, '0.0.0.0', function () {
         console.log(`EL LOBO iniciado na porta ${porta} com persistência MySQL`)
     })

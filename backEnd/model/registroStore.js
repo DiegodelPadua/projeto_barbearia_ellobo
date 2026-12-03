@@ -94,6 +94,7 @@ async function remover(tipo, id) {
 
 async function inicializar() {
     await criarEstrutura()
+    await require('../services/avisosEmail').criarTabela()
     await transacao(async conexao => {
         const [estado] = await conexao.execute("SELECT valor FROM el_lobo_meta WHERE chave = 'inicializado' FOR UPDATE")
         if (estado[0].valor === 'sim') return
