@@ -1,8 +1,7 @@
 const colaboradorDAO = require('../model/colaboradorDAO')
-const jwt = require('jsonwebtoken')
+const tokens = require('../config/tokens')
 const bcrypt = require('bcrypt')
 
-const JWT_SECRET = require('../config/jwt')
 // Em produção, credenciais vêm do painel da hospedagem, nunca do GitHub.
 const adminEmail = process.env.ADMIN_EMAIL
 const adminHash = process.env.ADMIN_PASSWORD ? bcrypt.hashSync(process.env.ADMIN_PASSWORD, 12) : null
@@ -44,18 +43,7 @@ const loginColaborador = async function (request, response) {
             message: 'Email ou senha inválidos.'
         })
     }
-    const token = jwt.sign(
-        {
-            id: colaborador.id,
-            nome: colaborador.nome,
-            email: colaborador.email,
-            tipo: 'admin'
-        },
-        JWT_SECRET,
-        {
-            expiresIn: '2h'
-        }
-    )
+    const token = tokens.emitir({id: colaborador.id, tipo: 'admin', nome: colaborador.nome, email: colaborador.email})
 
     return response.status(200).json({
         status: true,

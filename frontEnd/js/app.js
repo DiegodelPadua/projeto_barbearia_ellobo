@@ -38,6 +38,19 @@ const API_AGENDAMENTOS = '/agendamentos'
 let clienteLogado = JSON.parse(localStorage.getItem('clienteLogado'))
 let tokenCliente = localStorage.getItem('tokenCliente')
 
+async function requisicaoAPI(url, opcoes = {}) {
+    const resposta = await fetch(url, opcoes)
+    if (resposta.status === 401 && new Headers(opcoes.headers).has('Authorization') && tokenCliente) {
+        localStorage.removeItem('tokenCliente')
+        localStorage.removeItem('clienteLogado')
+        tokenCliente = null
+        alert('Sua sessão expirou. Entre novamente.')
+        location.reload()
+    }
+    return resposta
+}
+
+
 verificarClienteLogado()
 
 botaoAgendar.addEventListener('click', function () {
@@ -118,7 +131,7 @@ formCadastro.addEventListener('submit', async function (event) {
         senha: senha
     }
 
-    const resposta = await fetch(`${API_CLIENTES}/cadastro`, {
+    const resposta = await requisicaoAPI(`${API_CLIENTES}/cadastro`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -152,7 +165,7 @@ formLogin.addEventListener('submit', async function (event) {
         senha: document.getElementById('login-senha').value.trim()
     }
 
-    const resposta = await fetch(`${API_CLIENTES}/login`, {
+    const resposta = await requisicaoAPI(`${API_CLIENTES}/login`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -177,7 +190,7 @@ formLogin.addEventListener('submit', async function (event) {
 })
 
 async function carregarServicos() {
-    const resposta = await fetch(API_SERVICOS)
+    const resposta = await requisicaoAPI(API_SERVICOS)
     const dados = await resposta.json()
 
     selectServico.innerHTML = '<option value="">Selecione um serviço</option>'
@@ -192,7 +205,7 @@ async function carregarServicos() {
     })
 }
 async function carregarDatasDisponiveis(){
-    const resposta = await fetch(API_HORARIOS)
+    const resposta = await requisicaoAPI(API_HORARIOS)
     const dados = await resposta.json()
 
     const diasPermitidos = dados.horarios
@@ -250,7 +263,7 @@ inputData.addEventListener('change', async function () {
         return
     }
 
-    const resposta = await fetch(`${API_HORARIOS}/disponiveis?data=${dataSelecionada}`)
+    const resposta = await requisicaoAPI(`${API_HORARIOS}/disponiveis?data=${dataSelecionada}`)
     const dados = await resposta.json()
 
     selectHorario.innerHTML = ''
@@ -287,7 +300,7 @@ formAgendamento.addEventListener('submit', async function (event) {
         return
     }
 
-    const resposta = await fetch(API_AGENDAMENTOS, {
+    const resposta = await requisicaoAPI(API_AGENDAMENTOS, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',
@@ -313,7 +326,7 @@ formAgendamento.addEventListener('submit', async function (event) {
 
 async function carregarMeusAgendamentos(){
     try {
-        const resposta = await fetch(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenCliente}`}})
+        const resposta = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenCliente}`}})
         const dados = await resposta.json()
 
         listaMeusAgendamentos.innerHTML = ''
@@ -339,17 +352,17 @@ async function carregarMeusAgendamentos(){
 
             item.innerHTML = `
             <div>
-                <strong>${nomeServico}</strong>
+                <strong>${escaparHTML(nomeServico)}</strong>
         
-                <p>Data: ${dataAgendamento}</p>
+                <p>Data: ${escaparHTML(dataAgendamento)}</p>
         
-                <p>Horário: ${horarioAgendamento}</p>
+                <p>Horário: ${escaparHTML(horarioAgendamento)}</p>
             </div>
         
             <div>
         
                 <span class="status-agendamento">
-                    ${agendamento.statusAgendamento}
+                    ${escaparHTML(agendamento.statusAgendamento)}
                 </span>
         
                 ${
@@ -395,7 +408,7 @@ window.cancelarMeuAgendamento = async function(id){
     }
 
     try {
-        const resposta = await fetch(`${API_AGENDAMENTOS}/${id}/cancelar`, {
+        const resposta = await requisicaoAPI(`${API_AGENDAMENTOS}/${id}/cancelar`, {
             method: 'PUT',
             headers: {Authorization: `Bearer ${tokenCliente}`}
         })
@@ -450,7 +463,7 @@ inputNovaData.addEventListener('change', async function(){
         return
     }
 
-    const resposta = await fetch(`${API_HORARIOS}/disponiveis?data=${dataSelecionada}`)
+    const resposta = await requisicaoAPI(`${API_HORARIOS}/disponiveis?data=${dataSelecionada}`)
     const dados = await resposta.json()
 
     selectNovoHorario.innerHTML = ''
@@ -493,7 +506,7 @@ formReagendar.addEventListener('submit', async function(event){
     }
 
     try{
-        const resposta = await fetch(`${API_AGENDAMENTOS}/${idAgendamento}/reagendar`, {
+        const resposta = await requisicaoAPI(`${API_AGENDAMENTOS}/${idAgendamento}/reagendar`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',

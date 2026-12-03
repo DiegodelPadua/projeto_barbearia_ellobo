@@ -2,7 +2,6 @@ require('dotenv').config()
 const path = require('path')
 require('./config/jwt')
 const express = require('express')
-const cors = require('cors')
 
 const servicoRoutes = require('./routes/servicoRoutes')
 const colaboradorRoutes = require('./routes/colaboradorRoutes')
@@ -13,7 +12,17 @@ const agendamentoRoutes = require('./routes/agendamentoRoutes')
 
 const app = express()
 
-app.use(cors())
+app.disable('x-powered-by')
+// Páginas e API são da mesma origem; não liberar leitura de dados por sites externos.
+app.use((request, response, next) => {
+    response.setHeader('X-Content-Type-Options', 'nosniff')
+    response.setHeader('X-Frame-Options', 'DENY')
+    next()
+})
+app.use(['/clientes', '/colaboradores', '/agendamentos', '/bloqueios'], (request, response, next) => {
+    response.setHeader('Cache-Control', 'no-store')
+    next()
+})
 app.use(express.json({limit: '16kb'}))
 
 app.use('/servicos', servicoRoutes)

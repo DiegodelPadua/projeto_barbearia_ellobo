@@ -1,8 +1,7 @@
 const clienteDAO = require('../model/clienteDAO')
 const bcrypt = require('bcrypt')
-const jwt = require('jsonwebtoken')
+const tokens = require('../config/tokens')
 
-const JWT_SECRET = require('../config/jwt')
 
 const criarConta = async function (request, response) {
 
@@ -44,7 +43,7 @@ const criarConta = async function (request, response) {
         return response.status(201).json({
             status: true,
             message: 'Conta criada com sucesso.',
-            token: jwt.sign({id: novoCliente.id, nome: novoCliente.nome, email: novoCliente.email}, JWT_SECRET, {expiresIn: '2h'}),
+            token: tokens.emitir({id: novoCliente.id, tipo: 'cliente', nome: novoCliente.nome, email: novoCliente.email}),
             cliente: {
                 id: novoCliente.id,
                 nome: novoCliente.nome,
@@ -88,17 +87,7 @@ const loginCliente = async function (request, response) {
         })
     }
 
-    const token = jwt.sign(
-        {
-            id: cliente.id,
-            nome: cliente.nome,
-            email: cliente.email
-        },
-        JWT_SECRET,
-        {
-            expiresIn: '2h'
-        }
-    )
+    const token = tokens.emitir({id: cliente.id, tipo: 'cliente', nome: cliente.nome, email: cliente.email})
 
     return response.status(200).json({
         status: true,

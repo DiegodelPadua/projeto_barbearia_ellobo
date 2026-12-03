@@ -96,3 +96,17 @@ Para MySQL 8 com autenticação RSA sem TLS, usar TEST_DB_SERVER_PUBLIC_KEY_FILE
 A suíte verifica páginas, login, cadastro, unicidade de emails, isolamento entre clientes, CRUD administrativo, bloqueios, horários, validação de disponibilidade, cancelamento, reagendamento, persistência após reinício, inicialização única e importação transacional. Doze pedidos concorrentes em duas instâncias resultam em apenas uma reserva confirmada.
 
 As verificações locais não comprovam a conectividade com a conta Hostinger; essa etapa depende dos logs da primeira implantação. Nenhuma credencial real do usuário é utilizada nos testes.
+
+## Proteção das rotas
+
+- Públicas: cadastro/login, serviços, dias de atendimento e horários disponíveis. São necessárias para o fluxo do cliente.
+- Com JWT de cliente ou administrador: listar e criar agendamentos, cancelar e reagendar. A listagem do cliente é filtrada no servidor e alterações verificam o proprietário da reserva.
+- Exclusivas de administrador: listar clientes/colaboradores, consultar ou alterar bloqueios, alterar horários, criar/editar/remover serviços e remover agendamentos administrativamente.
+- JWT exige assinatura HS256 válida, emissor e audiência do EL LOBO, ID válido, perfil cliente/admin e expiração de duas horas. Tokens anteriores a essa atualização exigem novo login.
+- Respostas de clientes, colaboradores, bloqueios e agendamentos usam Cache-Control: no-store. A API não oferece CORS irrestrito; páginas e API devem ser acessadas pelo mesmo domínio.
+- /admin.html continua sendo uma página pública de login. Os dados e ações administrativos são protegidos no servidor, independentemente do que o navegador mostre.
+- Textos vindos de cadastros e da API são escapados antes de compor o HTML, evitando execução de código inserido em nomes, contatos e descrições.
+
+Após implantar essa atualização, sair e entrar novamente nas contas. Nenhuma tabela ou registro é apagado pela atualização de autenticação.
+
+Na instalação atual, o suporte da Hostinger confirmou DB_HOST=127.0.0.1 para a conexão interna. Manter conexões externas desativadas; não substituir o host por srv887.hstgr.io, destinado à conexão remota, sem orientação do provedor.

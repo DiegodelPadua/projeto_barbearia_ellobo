@@ -59,9 +59,22 @@ document.addEventListener('DOMContentLoaded', function(){
 
     let colaboradorLogado = JSON.parse(localStorage.getItem('colaboradorLogado'))
     let tokenAdmin = localStorage.getItem('tokenAdmin')
+
+async function requisicaoAPI(url, opcoes = {}) {
+    const resposta = await fetch(url, opcoes)
+    if (resposta.status === 401 && new Headers(opcoes.headers).has('Authorization') && tokenAdmin) {
+        localStorage.removeItem('tokenAdmin')
+        localStorage.removeItem('colaboradorLogado')
+        tokenAdmin = null
+        alert('Sua sessão expirou. Entre novamente.')
+        location.reload()
+    }
+    return resposta
+}
+
     
 
-    if (colaboradorLogado) {
+    if (colaboradorLogado && tokenAdmin) {
         abrirPainel()
     }
 
@@ -74,7 +87,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-            const resposta = await fetch(`${API_COLABORADORES}/login`, {
+            const resposta = await requisicaoAPI(`${API_COLABORADORES}/login`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -124,7 +137,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
     async function carregarServicosAdmin(){
         try {
-            const resposta = await fetch(API_SERVICOS)
+            const resposta = await requisicaoAPI(API_SERVICOS)
             const dados = await resposta.json()
 
             listaServicos.innerHTML = ''
@@ -136,9 +149,9 @@ document.addEventListener('DOMContentLoaded', function(){
 
                 item.innerHTML = `
                     <div>
-                        <strong>${servico.nome}</strong>
-                        <span>Preço: R$ ${servico.preco}</span>
-                        <span>Duração: ${servico.duracao} minutos</span>
+                        <strong>${escaparHTML(servico.nome)}</strong>
+                        <span>Preço: R$ ${escaparHTML(servico.preco)}</span>
+                        <span>Duração: ${escaparHTML(servico.duracao)} minutos</span>
                     </div>
 
                     <div class="acoes-servico">
@@ -176,7 +189,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-            const resposta = await fetch(API_SERVICOS, {
+            const resposta = await requisicaoAPI(API_SERVICOS, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -209,7 +222,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-            const resposta = await fetch(`${API_SERVICOS}/${id}`, {
+            const resposta = await requisicaoAPI(`${API_SERVICOS}/${id}`, {
             method: 'DELETE',
             headers: {
                 'Authorization': `Bearer ${tokenAdmin}`
@@ -252,7 +265,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-           const resposta = await fetch(`${API_SERVICOS}/${id}`, {
+           const resposta = await requisicaoAPI(`${API_SERVICOS}/${id}`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -283,7 +296,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
     async function carregarHorariosAdmin(){
         try {
-            const resposta = await fetch(API_HORARIOS)
+            const resposta = await requisicaoAPI(API_HORARIOS)
             const dados = await resposta.json()
 
             listaHorarios.innerHTML = ''
@@ -294,19 +307,19 @@ document.addEventListener('DOMContentLoaded', function(){
                 item.classList.add('item-horario')
 
                 item.innerHTML = `
-                    <strong>${horario.diaSemana}</strong>
+                    <strong>${escaparHTML(horario.diaSemana)}</strong>
 
                     <input 
                         type="time"
                         id="inicio-${horario.id}"
-                        value="${horario.inicio || ''}"
+                        value="${escaparHTML(horario.inicio || '')}"
                         ${!horario.trabalha ? 'disabled' : ''}
                     >
 
                     <input 
                         type="time"
                         id="fim-${horario.id}"
-                        value="${horario.fim || ''}"
+                        value="${escaparHTML(horario.fim || '')}"
                         ${!horario.trabalha ? 'disabled' : ''}
                     >
 
@@ -370,7 +383,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-            const resposta = await fetch(`${API_HORARIOS}/${id}`, {
+            const resposta = await requisicaoAPI(`${API_HORARIOS}/${id}`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -440,7 +453,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
     
         try {
-           const resposta = await fetch(API_BLOQUEIOS, {
+           const resposta = await requisicaoAPI(API_BLOQUEIOS, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -472,7 +485,7 @@ document.addEventListener('DOMContentLoaded', function(){
     
     async function carregarBloqueiosAdmin(){
         try {
-            const resposta = await fetch(API_BLOQUEIOS)
+            const resposta = await requisicaoAPI(API_BLOQUEIOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dados = await resposta.json()
     
             listaBloqueios.innerHTML = ''
@@ -490,15 +503,15 @@ document.addEventListener('DOMContentLoaded', function(){
                 item.innerHTML = `
                     <div>
                         <strong>${bloqueio.diaInteiro ? 'Dia inteiro bloqueado' : 'Horário bloqueado'}</strong>
-                        <span>Data: ${bloqueio.data}</span>
+                        <span>Data: ${escaparHTML(bloqueio.data)}</span>
                         <span>
                         Horário: ${
                             bloqueio.diaInteiro 
                             ? 'Dia inteiro' 
-                            : `${bloqueio.horarioInicio} até ${bloqueio.horarioFim}`
+                            : `${escaparHTML(bloqueio.horarioInicio)} até ${escaparHTML(bloqueio.horarioFim)}`
                         }
                     </span>
-                        <span>Motivo: ${bloqueio.motivo}</span>
+                        <span>Motivo: ${escaparHTML(bloqueio.motivo)}</span>
                     </div>
     
                     <button class="btn-deletar" onclick="deletarBloqueio(${bloqueio.id})">
@@ -523,7 +536,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
     
         try {
-            const resposta = await fetch(`${API_BLOQUEIOS}/${id}`, {
+            const resposta = await requisicaoAPI(`${API_BLOQUEIOS}/${id}`, {
             method: 'DELETE',
             headers: {
                 'Authorization': `Bearer ${tokenAdmin}`
@@ -577,10 +590,10 @@ document.addEventListener('DOMContentLoaded', function(){
     
     async function carregarTabelaAgendamentos(data){
         try {
-            const respostaHorarios = await fetch(`${API_HORARIOS}/disponiveis?data=${data}`)
+            const respostaHorarios = await requisicaoAPI(`${API_HORARIOS}/disponiveis?data=${data}`)
             const dadosHorarios = await respostaHorarios.json()
     
-            const respostaAgendamentos = await fetch(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
+            const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dadosAgendamentos = await respostaAgendamentos.json()
     
             const agendamentosDoDia = dadosAgendamentos.agendamentos.filter(function(agendamento){
@@ -624,11 +637,11 @@ document.addEventListener('DOMContentLoaded', function(){
                         </span>
                 
                         <span>
-                            Cliente: ${agendamentoEncontrado.cliente.nome}
+                            Cliente: ${escaparHTML(agendamentoEncontrado.cliente.nome)}
                         </span>
                 
                         <span>
-                            Serviço: ${agendamentoEncontrado.servico.nome}
+                            Serviço: ${escaparHTML(agendamentoEncontrado.servico.nome)}
                         </span>
                 
                         <button 
@@ -668,10 +681,10 @@ document.addEventListener('DOMContentLoaded', function(){
 
     async function carregarDashboard(){
         try {
-            const respostaAgendamentos = await fetch(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
+            const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dadosAgendamentos = await respostaAgendamentos.json()
 
-            const respostaClientes = await fetch(API_CLIENTES, {
+            const respostaClientes = await requisicaoAPI(API_CLIENTES, {
                 headers: {
                     'Authorization': `Bearer ${tokenAdmin}`
                 }
@@ -763,7 +776,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-            const resposta = await fetch(`${API_AGENDAMENTOS}/${id}/remover-admin`, {
+            const resposta = await requisicaoAPI(`${API_AGENDAMENTOS}/${id}/remover-admin`, {
                 method: 'DELETE',
                 headers: {
                     'Authorization': `Bearer ${tokenAdmin}`
@@ -795,14 +808,14 @@ document.addEventListener('DOMContentLoaded', function(){
 
     try{
 
-        const respostaClientes = await fetch(API_CLIENTES, {
+        const respostaClientes = await requisicaoAPI(API_CLIENTES, {
         headers: {
             'Authorization': `Bearer ${tokenAdmin}`
         }
     })
         const dadosClientes = await respostaClientes.json()
 
-        const respostaAgendamentos = await fetch(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
+        const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
         const dadosAgendamentos = await respostaAgendamentos.json()
 
         listaClientes.innerHTML = ''
@@ -836,7 +849,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
             const listaServicos = servicosRealizados.length > 0
                 ? servicosRealizados.map(function(servico){
-                    return `<li>${servico}</li>`
+                    return `<li>${escaparHTML(servico)}</li>`
                 }).join('')
                 : '<li>Nenhum serviço confirmado</li>'
 
@@ -844,16 +857,16 @@ document.addEventListener('DOMContentLoaded', function(){
             card.classList.add('card-cliente')
 
             card.innerHTML = `
-                <h3>${cliente.nome}</h3>
+                <h3>${escaparHTML(cliente.nome)}</h3>
 
-                <p><strong>Email:</strong> ${cliente.email}</p>
-                <p><strong>Telefone:</strong> ${cliente.telefone || 'Não informado'}</p>
+                <p><strong>Email:</strong> ${escaparHTML(cliente.email)}</p>
+                <p><strong>Telefone:</strong> ${escaparHTML(cliente.telefone || 'Não informado')}</p>
 
                 <hr>
 
                 <p><strong>Agendamentos confirmados:</strong> ${agendamentosConfirmados.length}</p>
                 <p><strong>Cancelamentos:</strong> ${agendamentosCancelados.length}</p>
-                <p><strong>Última visita:</strong> ${ultimaVisita}</p>
+                <p><strong>Última visita:</strong> ${escaparHTML(ultimaVisita)}</p>
 
                 <p>
                     <strong>Total gasto:</strong>
@@ -887,10 +900,10 @@ document.addEventListener('DOMContentLoaded', function(){
 
     async function carregarDashboard(){
     try {
-        const respostaAgendamentos = await fetch(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
+        const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
         const dadosAgendamentos = await respostaAgendamentos.json()
 
-        const respostaClientes = await fetch(API_CLIENTES, {
+        const respostaClientes = await requisicaoAPI(API_CLIENTES, {
             headers: {
                 'Authorization': `Bearer ${tokenAdmin}`
             }
@@ -1012,7 +1025,7 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
 
     async function carregarAgendaMes(){
         try{
-            const respostaAgendamentos = await fetch(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
+            const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dadosAgendamentos = await respostaAgendamentos.json()
 
             calendarioAdmin.innerHTML = ''

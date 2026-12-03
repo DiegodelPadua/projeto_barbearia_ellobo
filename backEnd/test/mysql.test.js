@@ -52,7 +52,7 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
             ...(dados === undefined ? {} : {body: JSON.stringify(dados)})})
         const texto = await resposta.text()
         let body; try {body = JSON.parse(texto)} catch {body = texto}
-        return {code: resposta.status, body}
+        return {code: resposta.status, body, headers: resposta.headers}
     }
     const adminLogin = await req(a, '/colaboradores/login', 'POST', {email: ambiente.ADMIN_EMAIL, senha: ambiente.ADMIN_PASSWORD})
     assert.equal(adminLogin.code, 200)
@@ -71,6 +71,31 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         for (const rota of ['/agendamentos', '/clientes', '/colaboradores']) assert.equal((await req(a, rota)).code, 401)
         assert.equal((await req(a, '/database/clientes.json')).code, 404)
         assert.equal((await req(a, '/clientes/login', 'POST', {email: '0@EXAMPLE.TEST', senha: 'senha-teste-12345'})).code, 200)
+    })
+    await t.test('todas as rotas administrativas recusam visitantes e clientes', async () => {
+        const rotas = [
+            ['GET', '/clientes'], ['GET', '/colaboradores'], ['GET', '/bloqueios'],
+            ['POST', '/servicos'], ['PUT', '/servicos/1'], ['DELETE', '/servicos/1'],
+            ['PUT', '/horarios/1'], ['POST', '/bloqueios'], ['DELETE', '/bloqueios/1'],
+            ['PUT', '/agendamentos/1/remover-admin'], ['DELETE', '/agendamentos/1/remover-admin']
+        ]
+        for (const [metodo, rota] of rotas) {
+            assert.equal((await req(a, rota, metodo)).code, 401, `${metodo} ${rota} sem sessão`)
+            assert.equal((await req(a, rota, metodo, undefined, token)).code, 403, `${metodo} ${rota} com cliente`)
+        }
+        for (const rota of ['/clientes', '/colaboradores', '/bloqueios', '/agendamentos']) {
+            assert.equal((await req(a, rota, 'HEAD')).code, 401)
+        }
+        for (const [metodo, rota] of [['POST', '/agendamentos'], ['PUT', '/agendamentos/1/cancelar'], ['PUT', '/agendamentos/1/reagendar']]) {
+            assert.equal((await req(a, rota, metodo)).code, 401)
+        }
+        const protegida = await req(a, '/bloqueios', 'GET', undefined, admin)
+        assert.equal(protegida.code, 200)
+        assert.equal(protegida.headers.get('cache-control'), 'no-store')
+        assert.equal(protegida.headers.get('access-control-allow-origin'), null)
+        for (const rota of ['/servicos', '/horarios', '/horarios/disponiveis?data=2027-01-04']) {
+            assert.equal((await req(a, rota)).code, 200, `consulta pública ${rota}`)
+        }
     })
     await t.test('emails concorrentes são únicos no banco', async () => {
         const resultados = await Promise.all([a, b].map(s => req(s, '/clientes/cadastro', 'POST',
