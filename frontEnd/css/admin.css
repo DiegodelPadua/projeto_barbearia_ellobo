@@ -110,3 +110,16 @@ input:disabled,select:disabled{background:#292929;color:#929292;border-color:#33
  .calendario-admin{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important;transition:none!important}}
+/* Contato e busca mantêm alvos confortáveis também em telas pequenas. */
+.busca-clientes{display:grid;gap:10px;margin-bottom:24px;max-width:680px}
+.busca-clientes label{font-weight:700;color:var(--suave)}
+.controles-busca{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}
+.busca-clientes p,.estado-vazio{color:var(--suave);font-size:14px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.acoes-agendamento{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;min-width:0}
+.btn-whatsapp{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 16px;border-radius:10px;background:#17633c;color:#fff;font-weight:700;text-decoration:none}
+.btn-whatsapp:hover{background:#227d4e}
+.contato-indisponivel{color:var(--suave);font-size:12px;max-width:130px}
+@media(max-width:1150px){.linha-agendamento>.acoes-agendamento{grid-column:1/-1}}
+@media(max-width:760px){.acoes-agendamento>*{flex:1 1 120px;text-align:center}}
+@media(max-width:480px){.controles-busca{grid-template-columns:minmax(0,1fr)}.contato-indisponivel{max-width:none}}

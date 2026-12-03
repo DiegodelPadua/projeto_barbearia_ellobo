@@ -143,6 +143,31 @@ async function requisicaoAPI(url, opcoes = {}) {
         }
     }
 
+    const buscaClientes = document.getElementById('busca-clientes')
+    const limparBuscaClientes = document.getElementById('limpar-busca-clientes')
+    const resultadoBuscaClientes = document.getElementById('resultado-busca-clientes')
+    let clientesCarregados = []
+    let agendamentosClientes = []
+    const detalhesExclusao = {servicos: new Map(), bloqueios: new Map(), agendamentos: new Map()}
+
+    buscaClientes.addEventListener('input', renderizarClientes)
+    limparBuscaClientes.addEventListener('click', () => {
+        buscaClientes.value = ''
+        renderizarClientes()
+        buscaClientes.focus()
+    })
+
+    function confirmarExclusao(tipo, id) {
+        const detalhes = detalhesExclusao[tipo].get(String(id))
+        const mensagens = {
+            servicos: ['Excluir este serviço?', 'O serviço deixará de ser oferecido para novas reservas.'],
+            bloqueios: ['Excluir este bloqueio?', 'Os horários bloqueados poderão voltar a ficar disponíveis.'],
+            agendamentos: ['Remover este agendamento definitivamente?', 'O registro será apagado do histórico e dos relatórios.']
+        }
+        const [titulo, aviso] = mensagens[tipo]
+        return confirm([titulo, detalhes, aviso, 'Esta ação não pode ser desfeita.'].filter(Boolean).join('\n\n'))
+    }
+
     function abrirPainel(){
         areaLoginAdmin.classList.add('escondido')
         painelAdmin.classList.remove('escondido')
@@ -166,6 +191,7 @@ async function requisicaoAPI(url, opcoes = {}) {
             listaServicos.innerHTML = ''
 
             dados.servicos.forEach(function(servico){
+                detalhesExclusao.servicos.set(String(servico.id), servico.nome)
 
                 const item = document.createElement('div')
                 item.classList.add('item-servico')
@@ -238,7 +264,7 @@ async function requisicaoAPI(url, opcoes = {}) {
     })
 
     window.deletarServico = async function(id){
-        const confirmar = confirm('Tem certeza que deseja excluir este serviço?')
+        const confirmar = confirmarExclusao('servicos', id)
 
         if (!confirmar) {
             return
@@ -527,6 +553,7 @@ async function requisicaoAPI(url, opcoes = {}) {
             }
     
             dados.bloqueios.forEach(function(bloqueio){
+                detalhesExclusao.bloqueios.set(String(bloqueio.id), `${bloqueio.data.split('-').reverse().join('/')} — ${bloqueio.diaInteiro ? 'Dia inteiro' : bloqueio.horarioInicio + ' às ' + bloqueio.horarioFim}`)
     
                 const item = document.createElement('div')
                 item.classList.add('item-bloqueio')
@@ -560,7 +587,7 @@ async function requisicaoAPI(url, opcoes = {}) {
     }
     
     window.deletarBloqueio = async function(id){
-        const confirmar = confirm('Tem certeza que deseja excluir este bloqueio?')
+        const confirmar = confirmarExclusao('bloqueios', id)
     
         if (!confirmar) {
             return
@@ -660,6 +687,7 @@ async function requisicaoAPI(url, opcoes = {}) {
                 linha.classList.add('linha-agendamento')
     
                 if (agendamentoEncontrado) {
+                    detalhesExclusao.agendamentos.set(String(agendamentoEncontrado.id), `${agendamentoEncontrado.cliente.nome} — ${agendamentoEncontrado.data.split('-').reverse().join('/')} às ${agendamentoEncontrado.horario}`)
                     linha.innerHTML = `
                         <strong>${horario}</strong>
                 
@@ -675,13 +703,33 @@ async function requisicaoAPI(url, opcoes = {}) {
                             Serviço: ${escaparHTML(agendamentoEncontrado.servico.nome)}
                         </span>
                 
-                        <button 
-                            class="btn-deletar"
-                            onclick="cancelarAgendamentoAdmin(${agendamentoEncontrado.id})"
-                        >
-                            Remover
-                        </button>
+                        <div class="acoes-agendamento">
+                            <button
+                                class="btn-deletar"
+                                onclick="cancelarAgendamentoAdmin(${agendamentoEncontrado.id})"
+                            >
+                                Remover
+                            </button>
+                        </div>
                     `
+                    const acoes = linha.querySelector('.acoes-agendamento')
+                    const urlContato = urlWhatsAppAgendamento(agendamentoEncontrado)
+                    if (urlContato) {
+                        const contato = document.createElement('a')
+                        contato.href = urlContato
+                        contato.target = '_blank'
+                        contato.rel = 'noopener noreferrer'
+                        contato.className = 'btn-whatsapp'
+                        contato.textContent = 'WhatsApp'
+                        contato.setAttribute('aria-label', `Abrir WhatsApp de ${agendamentoEncontrado.cliente.nome} em nova aba`)
+                        acoes.prepend(contato)
+                    } else {
+                        const aviso = document.createElement('span')
+                        aviso.className = 'contato-indisponivel'
+                        aviso.textContent = 'Telefone indisponível'
+                        aviso.title = 'Cadastre um telefone válido com DDD para abrir o WhatsApp.'
+                        acoes.prepend(aviso)
+                    }
                 } else {
                     linha.innerHTML = `
                         <strong>${horario}</strong>
@@ -800,7 +848,7 @@ async function requisicaoAPI(url, opcoes = {}) {
     }
 
     window.cancelarAgendamentoAdmin = async function(id){
-        const confirmar = confirm('Tem certeza que deseja remover este agendamento definitivamente?')
+        const confirmar = confirmarExclusao('agendamentos', id)
 
         if(!confirmar){
             return
@@ -849,11 +897,24 @@ async function requisicaoAPI(url, opcoes = {}) {
         const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
         const dadosAgendamentos = await respostaAgendamentos.json()
 
+        clientesCarregados = dadosClientes.clientes
+        agendamentosClientes = dadosAgendamentos.agendamentos
+        renderizarClientes()
+    } catch (error) {
+        alert('Erro ao carregar clientes.')
+        console.log(error)
+    }
+    }
+
+    function renderizarClientes() {
+        const filtrados = clientesCarregados.filter(cliente => clienteCorrespondeBusca(cliente, buscaClientes.value))
+        limparBuscaClientes.disabled = !buscaClientes.value
+        resultadoBuscaClientes.textContent = `${filtrados.length} de ${clientesCarregados.length} clientes`
         listaClientes.innerHTML = ''
 
-        dadosClientes.clientes.forEach(function(cliente){
+        filtrados.forEach(function(cliente){
 
-            const agendamentosCliente = dadosAgendamentos.agendamentos.filter(function(agendamento){
+            const agendamentosCliente = agendamentosClientes.filter(function(agendamento){
                 return agendamento.cliente &&
                        agendamento.cliente.id == cliente.id
             })
@@ -920,13 +981,12 @@ async function requisicaoAPI(url, opcoes = {}) {
 
         })
 
-    }catch(error){
-
-        alert('Erro ao carregar clientes.')
-        console.log(error)
-
-    }
-
+        if (!filtrados.length) {
+            const vazio = document.createElement('p')
+            vazio.className = 'estado-vazio'
+            vazio.textContent = clientesCarregados.length ? 'Nenhum cliente encontrado. Tente outro nome ou telefone.' : 'Nenhum cliente cadastrado.'
+            listaClientes.appendChild(vazio)
+        }
     }
 
     async function carregarDashboard(){

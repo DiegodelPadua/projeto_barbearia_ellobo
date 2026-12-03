@@ -141,6 +141,15 @@
 
                 <h2>Clientes Cadastrados</h2>
 
+                <div class="busca-clientes">
+                    <label for="busca-clientes">Buscar cliente por nome ou telefone</label>
+                    <div class="controles-busca">
+                        <input type="search" id="busca-clientes" placeholder="Ex.: João ou (11) 99999-9999" maxlength="120" autocomplete="off" aria-controls="lista-clientes">
+                        <button type="button" id="limpar-busca-clientes" disabled>Limpar</button>
+                    </div>
+                    <p id="resultado-busca-clientes" role="status" aria-live="polite"></p>
+                </div>
+
                 <div id="lista-clientes"></div>
 
             </section>
@@ -255,6 +264,7 @@
     </main>
 
     <script src="./js/seguranca.js"></script>
+    <script src="./js/admin-util.js"></script>
     <script src="./js/admin.js"></script>
 </body>
 </html>

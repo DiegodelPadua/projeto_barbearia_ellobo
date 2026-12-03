@@ -139,3 +139,11 @@ A fila é processada a cada cinco segundos. Falhas SMTP não cancelam reservas; 
 Emails desativados não geram avisos retroativos quando o envio é ativado. Cancelamentos e reagendamentos continuam funcionando, mas não geram emails nesta versão, que confirma apenas novas reservas. Para habilitar com segurança, concluir a configuração SMTP, implantar e realizar um agendamento de teste com um endereço próprio; verificar as duas caixas e os logs da aplicação. Se SMTP estiver incompleto, a aplicação mantém o envio desligado e informa isso nos logs, preservando o funcionamento da agenda.
 
 A fila pode ser inspecionada pelo phpMyAdmin, na tabela el_lobo_emails, pelos campos estado, tentativas e ultimo_erro. Os logs registram apenas códigos de falha, sem senhas ou conteúdo das mensagens. Estados possíveis: pendente, processando, enviado e falhou.
+
+## Contato, busca e exclusão no administrador
+
+Em Agendamentos, cada reserva com telefone válido tem um botão WhatsApp que abre uma nova aba com mensagem pronta. O administrador revisa e envia manualmente. Telefones nacionais precisam de DDD e recebem o código 55; números internacionais devem informar + e o código do país. Telefone inválido não gera link.
+
+Em Clientes, a busca filtra por nome (sem diferenciar maiúsculas ou acentos) ou telefone (ignorando máscara), mostra a contagem e permite limpar o filtro. A busca utiliza somente os dados já obtidos pela sessão administrativa, sem criar uma API pública de clientes.
+
+Excluir serviços, excluir bloqueios e remover agendamentos exige confirmação contextual com nome ou data/horário e aviso de irreversibilidade. Cancelar a confirmação não envia requisição de exclusão. Esta atualização não requer variáveis ou alterações no banco.
