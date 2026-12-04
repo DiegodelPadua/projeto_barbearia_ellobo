@@ -53,6 +53,9 @@ async function requisicaoAPI(url, opcoes = {}) {
 
 verificarClienteLogado()
 
+// O destaque do cabeçalho usa o mesmo fluxo de cadastro/login e reserva.
+document.getElementById('btn-agendar-topo').addEventListener('click', () => botaoAgendar.click())
+
 botaoAgendar.addEventListener('click', function () {
     if (clienteLogado && tokenCliente) {
         abrirAgendamento()

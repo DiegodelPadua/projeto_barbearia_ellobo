@@ -830,3 +830,36 @@ footer{
         width: 100%;
     }
 }
+/* Agendamento é a ação principal; o acesso de equipe fica no rodapé. */
+header{gap:20px;flex-wrap:wrap}
+#area-login,#formulario,#meus-agendamentos,#servicos,#sobre,#contato{scroll-margin-top:220px}
+.btn-agendar-topo{min-height:46px;flex-shrink:0;font-size:15px}
+.acesso-colaborador{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;color:#aaa;font-size:13px;text-underline-offset:4px}
+.acesso-colaborador:hover{color:#d4af37}
+button:focus-visible,a:focus-visible{outline:3px solid #d4af37;outline-offset:4px}
+.usuario-logado{max-width:100%;overflow-wrap:anywhere}
+@media(max-width:900px){
+    header{display:grid;grid-template-columns:76px minmax(0,1fr);gap:8px 16px;padding:10px 16px}
+    .logo{grid-column:1;grid-row:1}
+    .logo img{width:76px;height:76px;object-fit:contain}
+    .btn-agendar-topo{grid-column:2;grid-row:1;justify-self:end;padding:13px 16px;max-width:100%}
+    header nav{grid-column:1/-1;grid-row:2;gap:clamp(10px,4vw,24px);flex-wrap:wrap;justify-content:center}
+    header nav a{display:inline-flex;align-items:center;min-height:40px;font-size:14px}
+    .usuario-logado{grid-column:1/-1;grid-row:3;flex-direction:row;justify-content:center;gap:12px;font-size:13px}
+    .hero{height:auto;min-height:calc(100svh - 144px);padding:32px 16px;justify-content:center;text-align:center}
+    .hero-text{width:100%;max-width:450px;padding:28px 22px}
+    .hero-text h1{font-size:clamp(32px,7vw,42px);line-height:1.15}
+    .hero-text p{font-size:16px;line-height:1.5}
+    .hero button{width:100%;max-width:320px;min-height:48px;font-size:16px}
+    #area-login,#formulario,#meus-agendamentos,#servicos,#sobre,#contato{scroll-margin-top:180px}
+    .info-barbearia{display:grid;grid-template-columns:minmax(0,1fr)}
+    .cards{display:grid;grid-template-columns:minmax(0,1fr)}
+    .info-card,.card{min-width:0;max-width:100%}
+    .sobre-container,.contato-container{min-width:0;width:100%;padding:0}
+    .contato-card{padding:28px 20px}
+    .instagram-btn{max-width:100%;overflow-wrap:anywhere;padding:15px 20px}
+    .login-container,.formulario-container,.reagendar-container{padding:32px 16px}
+    .form-login,.form-agendamento,.form-reagendar{min-width:0;padding:24px 20px}
+    .form-login input,.form-agendamento select,.form-reagendar input,.form-reagendar select{min-width:0;width:100%}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a{transition:none}}

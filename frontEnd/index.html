@@ -19,16 +19,18 @@
             >
         </div>
 
-        <nav>
+        <nav aria-label="Navegação principal">
             <a href="#">Início</a>
             <a href="#servicos">Serviços</a>
             <a href="#sobre">Sobre</a>
             <a href="#contato">Contato</a>
 
-            <a href="./admin.html" class="btn-admin" id="link-admin">
-                Área do Colaborador
-            </a>
+
         </nav>
+
+        <button type="button" class="btn-agendar-topo" id="btn-agendar-topo">
+            Agendar meu horário
+        </button>
 
         <div class="usuario-logado escondido" id="usuario-logado">
             <span id="nome-usuario"></span>
@@ -364,6 +366,9 @@
         <p>
             © 2016 Barbearia EL LOBO
         </p>
+        <a href="./admin.html" class="acesso-colaborador" id="link-admin">
+            Acesso do colaborador
+        </a>
     </footer>
 
     <script src="./js/seguranca.js"></script>
