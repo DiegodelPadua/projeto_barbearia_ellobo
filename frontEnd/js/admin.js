@@ -1115,6 +1115,7 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
     }
 
     async function carregarAgendaMes(){
+        calendarioAdmin.textContent = 'Carregando agenda…'
         try{
             const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dadosAgendamentos = await respostaAgendamentos.json()
@@ -1139,11 +1140,24 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
                     return agendamento.data === dataFormatada
                 })
 
-                const cardDia = document.createElement('div')
+                const temAgendamentos = agendamentosDoDia.length > 0
+                const cardDia = document.createElement(temAgendamentos ? 'button' : 'div')
+                cardDia.dataset.data = dataFormatada
                 cardDia.classList.add('dia-calendario')
 
                 if(agendamentosDoDia.length > 0){
                     cardDia.classList.add('dia-com-agendamento')
+                    cardDia.type = 'button'
+                    const dataLegivel = dataFormatada.split('-').reverse().join('/')
+                    cardDia.setAttribute('aria-label', `Ver ${agendamentosDoDia.length} agendamento(s) de ${dataLegivel}`)
+                    cardDia.title = `Ver agendamentos de ${dataLegivel}`
+                    cardDia.addEventListener('click', async () => {
+                        tabelaAgendamentos.textContent = 'Carregando agendamentos…'
+                        inputDataAgendamentoAdmin.value = dataFormatada
+                        if (secaoAgendamentos.classList.contains('escondido')) alternarSecao(secaoAgendamentos)
+                        inputDataAgendamentoAdmin.focus({preventScroll: true})
+                        await carregarTabelaAgendamentos(dataFormatada)
+                    })
                 }
 
                 if(dataFormatada === hoje.toLocaleDateString('sv-SE')){
@@ -1159,7 +1173,7 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
 
                     ${
                         agendamentosDoDia.length > 0
-                        ? `<div class="badge-agendamento">${agendamentosDoDia.length} agendamento(s)</div>`
+                        ? `<span class="badge-agendamento">${agendamentosDoDia.length} agendamento(s)</span>`
                         : `<span>Livre</span>`
                     }
                 `

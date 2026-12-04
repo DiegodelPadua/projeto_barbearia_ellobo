@@ -123,3 +123,8 @@ button:disabled{opacity:.5;cursor:not-allowed}
 @media(max-width:1150px){.linha-agendamento>.acoes-agendamento{grid-column:1/-1}}
 @media(max-width:760px){.acoes-agendamento>*{flex:1 1 120px;text-align:center}}
 @media(max-width:480px){.controles-busca{grid-template-columns:minmax(0,1fr)}.contato-indisponivel{max-width:none}}
+
+/* Dias com reservas são atalhos de teclado e toque para a agenda diária. */
+button.dia-calendario{width:100%;font-weight:400;cursor:pointer}
+button.dia-com-agendamento:hover{background:linear-gradient(135deg,#241d09,#42320c);border-color:#f7d96c}
+.dia-calendario .badge-agendamento{color:#000}
