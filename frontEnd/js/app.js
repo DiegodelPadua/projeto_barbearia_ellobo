@@ -14,7 +14,6 @@ const selectServico = document.getElementById('servico')
 const inputData = document.getElementById('data')
 const selectHorario = document.getElementById('horario')
 
-const linkAdmin = document.getElementById('link-admin')
 const areaUsuarioLogado = document.getElementById('usuario-logado')
 const nomeUsuario = document.getElementById('nome-usuario')
 const btnSairCliente = document.getElementById('btn-sair-cliente')
@@ -68,11 +67,9 @@ function verificarClienteLogado() {
     if (clienteLogado && tokenCliente) {
         nomeUsuario.textContent = `Olá, ${clienteLogado.nome}`
         areaUsuarioLogado.classList.remove('escondido')
-        linkAdmin.classList.add('escondido')
         abrirAgendamento()
     } else {
         areaUsuarioLogado.classList.add('escondido')
-        linkAdmin.classList.remove('escondido')
     }
 }
 

@@ -863,3 +863,11 @@ button:focus-visible,a:focus-visible{outline:3px solid #d4af37;outline-offset:4p
     .form-login input,.form-agendamento select,.form-reagendar input,.form-reagendar select{min-width:0;width:100%}
 }
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}button,a{transition:none}}
+
+/* A equipe tem acesso visível, sem competir com o botão de reserva. */
+header nav a.link-equipe{color:#aaa;font-size:13px;border-left:1px solid #444;padding-left:12px}
+header nav a.link-equipe:hover{color:#d4af37}
+@media(max-width:900px){
+    header nav{gap:clamp(8px,2vw,16px)}
+    header nav a.link-equipe{font-size:12px;padding-left:10px}
+}
