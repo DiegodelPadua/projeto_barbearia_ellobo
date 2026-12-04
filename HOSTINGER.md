@@ -147,3 +147,11 @@ Em Agendamentos, cada reserva com telefone válido tem um botão WhatsApp que ab
 Em Clientes, a busca filtra por nome (sem diferenciar maiúsculas ou acentos) ou telefone (ignorando máscara), mostra a contagem e permite limpar o filtro. A busca utiliza somente os dados já obtidos pela sessão administrativa, sem criar uma API pública de clientes.
 
 Excluir serviços, excluir bloqueios e remover agendamentos exige confirmação contextual com nome ou data/horário e aviso de irreversibilidade. Cancelar a confirmação não envia requisição de exclusão. Esta atualização não requer variáveis ou alterações no banco.
+
+## Experiência de escolha e agendamentos do cliente
+
+Os campos de serviço, data e horário usam uma janela de escolhas no estilo do site, com folha inferior no celular, busca para listas longas e navegação por teclado. Os select originais continuam sendo a fonte dos valores enviados e o fallback quando dialog não é suportado. A validação obrigatória abre a janela do campo faltante; o reset do formulário atualiza o texto dos botões.
+
+Corte Masculino tem destaque de especialidade; Corte Simples foi acrescentado aos cards de apresentação. A primeira inicialização desta versão renomeia somente serviços do catálogo com nome Pezinho para Acabamento, mantendo IDs, preço, duração e todos os registros históricos de agendamento. Uma chave em el_lobo_meta torna essa mudança pontual, sem reescrever o catálogo a cada deploy. Não é necessário alterar variáveis de ambiente.
+
+Os agendamentos confirmados mantêm indicador verde com "Tá marcado!". As ações são "Bora remarcar?" e "Vai Ramelar?", acompanhadas de descrições explícitas de reagendamento e cancelamento e mantendo a confirmação antes de cancelar. Cancelados aparecem em estado neutro, sem botões de alteração.

@@ -97,12 +97,20 @@ async function inicializar() {
     await require('../services/avisosEmail').criarTabela()
     await transacao(async conexao => {
         const [estado] = await conexao.execute("SELECT valor FROM el_lobo_meta WHERE chave = 'inicializado' FOR UPDATE")
-        if (estado[0].valor === 'sim') return
-        // Somente configurações comerciais iniciais; nunca importar dados pessoais no deploy.
-        for (const tipo of ['servicos', 'horarios']) {
-            for (const registro of require(`../database/${tipo}.json`)) await inserir(tipo, registro, conexao)
+        if (estado[0].valor !== 'sim') {
+            // Somente configurações comerciais iniciais; nunca importar dados pessoais no deploy.
+            for (const tipo of ['servicos', 'horarios']) {
+                for (const registro of require(`../database/${tipo}.json`)) await inserir(tipo, registro, conexao)
+            }
+            await conexao.execute("UPDATE el_lobo_meta SET valor = 'sim' WHERE chave = 'inicializado'")
         }
-        await conexao.execute("UPDATE el_lobo_meta SET valor = 'sim' WHERE chave = 'inicializado'")
+        // Migração pontual solicitada: somente o nome, sem alterar preço, duração ou reservas.
+        const [migracao] = await conexao.execute("SELECT valor FROM el_lobo_meta WHERE chave = 'nome-acabamento-v1'")
+        if (!migracao.length) {
+            await conexao.execute(`UPDATE el_lobo_registros SET conteudo = JSON_SET(conteudo, '$.nome', 'Acabamento')
+                WHERE tipo = 'servicos' AND LOWER(TRIM(JSON_UNQUOTE(JSON_EXTRACT(conteudo, '$.nome')))) = 'pezinho'`)
+            await conexao.execute("INSERT INTO el_lobo_meta (chave, valor) VALUES ('nome-acabamento-v1', 'sim')")
+        }
     })
 }
 

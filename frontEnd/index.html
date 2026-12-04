@@ -138,16 +138,19 @@
                 Agendar Horário
             </h2>
 
+            <label for="servico">Seu estilo</label>
             <select id="servico" required>
                 <option value="">
                     Selecione um serviço
                 </option>
             </select>
 
+            <label for="data">Seu dia</label>
             <select id="data" required>
                 <option value="">Selecione uma data disponível</option>
             </select>
 
+            <label for="horario">Seu horário</label>
             <select id="horario" required>
                 <option value="">
                     Escolha uma data primeiro
@@ -188,9 +191,7 @@
 
             <input type="date" id="nova-data" required>
 
-            <label>
-                Novo horário
-            </label>
+            <label for="novo-horario">Novo horário</label>
 
             <select id="novo-horario" required>
                 <option value="">
@@ -218,9 +219,15 @@
 
         <div class="cards">
 
-            <div class="card">
+            <div class="card card-masculino">
+                <span class="especialidade">NOSSA ESPECIALIDADE</span>
                 <h3>Corte Masculino</h3>
-                <p>Cortes modernos e clássicos.</p>
+                <p>Do clássico ao degradê: cabelo masculino é com a EL LOBO.</p>
+            </div>
+
+            <div class="card">
+                <h3>Corte Simples</h3>
+                <p>Seu corte em dia, no seu estilo.</p>
             </div>
 
             <div class="card">
@@ -244,7 +251,7 @@
             </div>
 
             <div class="card">
-                <h3>Pezinho</h3>
+                <h3>Acabamento</h3>
                 <p>Acabamento e alinhamento.</p>
             </div>
 
@@ -373,6 +380,7 @@
     </footer>
 
     <script src="./js/seguranca.js"></script>
+    <script src="./js/seletores.js"></script>
     <script src="./js/app.js"></script>
 
 </body>

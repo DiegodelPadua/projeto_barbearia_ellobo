@@ -201,4 +201,18 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         assert.equal(codigo.codigo, 0, codigo.erros)
     })
 
+    await t.test('renomeia Pezinho existente preservando ID, preço, duração e histórico', async () => {
+        const antigo = (await req(a, '/servicos')).body.servicos[0]
+        await conexao.execute(`UPDATE \`${banco}\`.el_lobo_registros SET conteudo = JSON_SET(conteudo, '$.nome', 'Pezinho') WHERE tipo = 'servicos' AND id = ?`, [antigo.id])
+        await conexao.query(`DELETE FROM \`${banco}\`.el_lobo_meta WHERE chave = 'nome-acabamento-v1'`)
+        const antes = (await req(a, '/agendamentos', 'GET', undefined, admin)).body.agendamentos
+        const saiu = new Promise(resolve => a.processo.once('exit', resolve)); a.processo.kill(); await saiu
+        a = await iniciar()
+        const atualizado = (await req(a, '/servicos')).body.servicos.find(item => item.id === antigo.id)
+        assert.equal(atualizado.nome, 'Acabamento')
+        assert.equal(atualizado.preco, antigo.preco)
+        assert.equal(atualizado.duracao, antigo.duracao)
+        assert.deepEqual((await req(a, '/agendamentos', 'GET', undefined, admin)).body.agendamentos, antes)
+    })
+
 })

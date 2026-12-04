@@ -199,7 +199,7 @@ async function carregarServicos() {
         const option = document.createElement('option')
 
         option.value = servico.id
-        option.textContent = `${servico.nome} - R$ ${servico.preco}`
+        option.textContent = `${servico.nome} · ${Number(servico.preco).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'})}`
 
         selectServico.appendChild(option)
     })
@@ -350,37 +350,33 @@ async function carregarMeusAgendamentos(){
             const horarioAgendamento = agendamento.horario || 'Horário não informado'
             const statusAgendamento = agendamento.statusAgendamento || 'sem status'
 
+            const confirmado = statusAgendamento === 'confirmado'
+            const dataLegivel = /^\d{4}-\d{2}-\d{2}$/.test(dataAgendamento)
+                ? new Date(`${dataAgendamento}T12:00:00`).toLocaleDateString('pt-BR', {day: '2-digit', month: 'short', weekday: 'short'})
+                : dataAgendamento
+            item.classList.toggle('agendamento-cancelado', statusAgendamento === 'cancelado')
             item.innerHTML = `
-            <div>
-                <strong>${escaparHTML(nomeServico)}</strong>
-        
-                <p>Data: ${escaparHTML(dataAgendamento)}</p>
-        
-                <p>Horário: ${escaparHTML(horarioAgendamento)}</p>
-            </div>
-        
-            <div>
-        
-                <span class="status-agendamento">
-                    ${escaparHTML(agendamento.statusAgendamento)}
-                </span>
-        
-                ${
-                    agendamento.statusAgendamento !== 'cancelado'
-                    ? `
-                        <button onclick="cancelarMeuAgendamento(${agendamento.id})">
-                            Cancelar
+                <div class="reserva-detalhes">
+                    <span class="status-agendamento ${confirmado ? 'reserva-confirmada' : 'reserva-inativa'}">
+                        ${confirmado ? 'Tá marcado!' : statusAgendamento === 'cancelado' ? 'Foi cancelado' : 'Em análise'}
+                    </span>
+                    <strong>${escaparHTML(nomeServico)}</strong>
+                    <div class="reserva-quando">
+                        <span>📅 ${escaparHTML(dataLegivel)}</span>
+                        <span>🕒 ${escaparHTML(horarioAgendamento)}</span>
+                    </div>
+                    <p class="reserva-recado">${confirmado ? 'Seu estilo já tem hora marcada. Te esperamos!' : 'Quando quiser, é só marcar de novo.'}</p>
+                </div>
+                ${confirmado ? `
+                    <div class="reserva-acoes">
+                        <button class="btn-remarcar" aria-label="Reagendar ${escaparHTML(nomeServico)}" onclick="abrirReagendamento(${agendamento.id})">
+                            <span>Bora remarcar?</span><small>Trocar data/horário</small>
                         </button>
-        
-                        <button onclick="abrirReagendamento(${agendamento.id})">
-                            Reagendar
+                        <button class="btn-cancelar-reserva" aria-label="Cancelar ${escaparHTML(nomeServico)}" onclick="cancelarMeuAgendamento(${agendamento.id})">
+                            <span>Vai Ramelar?</span><small>Cancelar agendamento</small>
                         </button>
-                    `
-                    : ''
-                }
-        
-            </div>
-        `
+                    </div>` : ''}
+            `
 
             listaMeusAgendamentos.appendChild(item)
         })
@@ -401,7 +397,7 @@ btnSairCliente.addEventListener('click', function () {
     location.reload()
 })
 window.cancelarMeuAgendamento = async function(id){
-    const confirmar = confirm('Tem certeza que deseja cancelar este agendamento?')
+    const confirmar = confirm('Vai ramelar mesmo? Seu agendamento será cancelado e o horário ficará livre para outra pessoa.')
 
     if(!confirmar){
         return
