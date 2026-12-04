@@ -1,17 +1,14 @@
 const clienteDAO = require('../model/clienteDAO')
 const bcrypt = require('bcrypt')
-const jwt = require('jsonwebtoken')
+const tokens = require('../config/tokens')
 
-const JWT_SECRET = 'chave_secreta_el_lobo'
 
 const criarConta = async function (request, response) {
 
-    console.log('Entrou na função criarConta')
-    console.log(request.body)
 
     const { nome, email, telefone, senha } = request.body
 
-    if (!nome || !email || !telefone || !senha) {
+    if (![nome, email, telefone, senha].every(valor => typeof valor === 'string' && valor.trim()) || email.length > 254 || senha.length > 72) {
         return response.status(400).json({
             status: false,
             message: 'Nome, email, telefone e senha são obrigatórios.'
@@ -30,7 +27,7 @@ const criarConta = async function (request, response) {
     const senhaCriptografada = await bcrypt.hash(senha, 10)
 
     const novoCliente = {
-        id: Date.now(),
+        id: require('../config/id')(),
         nome,
         email,
         telefone,
@@ -40,10 +37,13 @@ const criarConta = async function (request, response) {
 
     const resultado = await clienteDAO.insertCliente(novoCliente)
 
+    if (resultado === 'duplicado') return response.status(409).json({message: 'Este email já está cadastrado.'})
+
     if (resultado) {
         return response.status(201).json({
             status: true,
             message: 'Conta criada com sucesso.',
+            token: tokens.emitir({id: novoCliente.id, tipo: 'cliente', nome: novoCliente.nome, email: novoCliente.email}),
             cliente: {
                 id: novoCliente.id,
                 nome: novoCliente.nome,
@@ -62,7 +62,7 @@ const criarConta = async function (request, response) {
 const loginCliente = async function (request, response) {
     const { email, senha } = request.body
 
-    if (!email || !senha) {
+    if (typeof email !== 'string' || typeof senha !== 'string' || !email || !senha) {
         return response.status(400).json({
             status: false,
             message: 'Email e senha são obrigatórios.'
@@ -87,17 +87,7 @@ const loginCliente = async function (request, response) {
         })
     }
 
-    const token = jwt.sign(
-        {
-            id: cliente.id,
-            nome: cliente.nome,
-            email: cliente.email
-        },
-        JWT_SECRET,
-        {
-            expiresIn: '2h'
-        }
-    )
+    const token = tokens.emitir({id: cliente.id, tipo: 'cliente', nome: cliente.nome, email: cliente.email})
 
     return response.status(200).json({
         status: true,
@@ -118,12 +108,12 @@ const listarClientes = async function (request, response) {
     return response.status(200).json({
         status: true,
         quantidade: clientes.length,
-        clientes
+        clientes: clientes.map(({ senha, ...cliente }) => cliente)
     })
 }
 
-module.exports = {
+module.exports = require('../middlewares/assincrono')({
     criarConta,
     loginCliente,
     listarClientes
-}
+})

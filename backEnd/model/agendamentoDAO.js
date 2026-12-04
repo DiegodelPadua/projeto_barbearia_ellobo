@@ -1,117 +1,31 @@
-const fs = require('fs')
-const path = require('path')
+const store = require('./registroStore')
 
-const caminhoArquivo = path.join(__dirname, '../database/agendamentos.json')
-
-const selectAgendamentos = async function () {
-    const dados = fs.readFileSync(caminhoArquivo, 'utf-8')
-    return JSON.parse(dados)
-}
-
-const insertAgendamento = async function (agendamento) {
-    try {
-        const agendamentos = await selectAgendamentos()
-
-        agendamentos.push(agendamento)
-
-        fs.writeFileSync(caminhoArquivo, JSON.stringify(agendamentos, null, 4))
-
-        return true
-
-    } catch (error) {
-        console.log('ERRO NO DAO insertAgendamento:', error)
-        return false
+// O índice único no MySQL é a autoridade final contra dupla reserva.
+async function gravar(acao) {
+    try { return await acao() }
+    catch (erro) {
+        if (erro.code === 'ER_DUP_ENTRY') return 'conflito'
+        throw erro
     }
 }
-
-const buscarAgendamentoPorDataHorario = async function(data, horario){
-    const agendamentos = await selectAgendamentos()
-
-    return agendamentos.find(function(agendamento){
-        return agendamento.data === data &&
-               agendamento.horario === horario &&
-               agendamento.statusAgendamento === 'confirmado'
-    })
-}
-
-const cancelarAgendamento = async function(id){
-    try {
-        const agendamentos = await selectAgendamentos()
-
-        const index = agendamentos.findIndex(function(agendamento){
-            return agendamento.id == id
-        })
-
-        if(index === -1){
-            return false
-        }
-
-        agendamentos[index].statusAgendamento = 'cancelado'
-
-        fs.writeFileSync(caminhoArquivo, JSON.stringify(agendamentos, null, 4))
-
-        return true
-
-    } catch(error) {
-        console.log('ERRO NO DAO cancelarAgendamento:', error)
-        return false
-    }
-}
-
-const reagendarAgendamento = async function(id, novaData, novoHorario){
-    try {
-        const agendamentos = await selectAgendamentos()
-
-        const index = agendamentos.findIndex(function(agendamento){
-            return agendamento.id == id
-        })
-
-        if(index === -1){
-            return false
-        }
-
-        agendamentos[index].data = novaData
-        agendamentos[index].horario = novoHorario
-        agendamentos[index].statusAgendamento = 'confirmado'
-
-        fs.writeFileSync(caminhoArquivo, JSON.stringify(agendamentos, null, 4))
-
-        return true
-
-    } catch(error) {
-        console.log('ERRO NO DAO reagendarAgendamento:', error)
-        return false
-    }
-}
-
-const deletarAgendamento = async function(id){
-    try {
-        const agendamentos = await selectAgendamentos()
-
-        const novosAgendamentos = agendamentos.filter(function(agendamento){
-            return agendamento.id != id
-        })
-
-        if(novosAgendamentos.length === agendamentos.length){
-            return false
-        }
-
-        fs.writeFileSync(caminhoArquivo, JSON.stringify(novosAgendamentos, null, 4))
-
-        return true
-
-    } catch(error) {
-        console.log('ERRO NO DAO deletarAgendamento:', error)
-        return false
-    }
-}
-
 
 module.exports = {
-    selectAgendamentos,
-    insertAgendamento,
-    buscarAgendamentoPorDataHorario,
-    cancelarAgendamento,
-    reagendarAgendamento,
-    deletarAgendamento
+    selectAgendamentos: () => store.listar('agendamentos'),
+    insertAgendamento: registro => gravar(() => store.transacao(async conexao => {
+        await store.inserir('agendamentos', registro, conexao)
+        await require('../services/avisosEmail').enfileirar(conexao, registro)
+        return true
+    })),
+    buscarAgendamentoPorDataHorario: async (data, horario) => {
+        const [linhas] = await store.pool.execute(
+            'SELECT conteudo FROM el_lobo_registros WHERE tipo = ? AND reserva_confirmada = ?',
+            ['agendamentos', `${data} ${horario}`]
+        )
+        if (!linhas[0]) return undefined
+        return typeof linhas[0].conteudo === 'string' ? JSON.parse(linhas[0].conteudo) : linhas[0].conteudo
+    },
+    cancelarAgendamento: id => store.atualizar('agendamentos', id, {statusAgendamento: 'cancelado'}),
+    reagendarAgendamento: (id, data, horario) => gravar(() => store.atualizar('agendamentos', id,
+        {data, horario, statusAgendamento: 'confirmado'})),
+    deletarAgendamento: id => store.remover('agendamentos', id)
 }

@@ -23,7 +23,7 @@ const criarServico = async function (request, response) {
     const servicos = await servicoDAO.selectServicos()
 
     const novoServico = {
-        id: Date.now(),
+        id: require('../config/id')(),
         nome,
         preco,
         duracao
@@ -95,9 +95,9 @@ const deletarServico = async function (request, response) {
     })
 }
 
-module.exports = {
+module.exports = require('../middlewares/assincrono')({
     listarServicos,
     criarServico,
     atualizarServico,
     deletarServico
-}
+})

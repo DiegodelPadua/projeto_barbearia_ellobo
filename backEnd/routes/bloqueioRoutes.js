@@ -5,7 +5,7 @@ const autenticacao = require('../middlewares/autenticacao')
 
 const bloqueioController = require('../controller/bloqueioController')
 
-router.get('/', bloqueioController.listarBloqueios)
+router.get('/', autenticacao.validarTokenAdmin, bloqueioController.listarBloqueios)
 
 router.post(
     '/',

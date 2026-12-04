@@ -1,0 +1,157 @@
+# Publicar EL LOBO como Web App Node.js com MySQL
+
+O armazenamento foi adaptado ao MySQL porque a Hostinger não garante uma pasta local persistente entre deploys de Web Apps Node.js. DATA_DIR não é mais utilizado. Não usar public_html ou hbuilds para armazenar dados de clientes.
+
+## Configuração da aplicação na Hostinger
+
+- Repositório: DiegodelPadua/projeto_barbearia_ellobo.
+- Branch: codex/preparar-hostinger.
+- Aplicação Express; Node.js 22.x ou 24.x; npm.
+- Diretório raiz: ./ (o servidor entrega também a pasta frontEnd).
+- Arquivo de entrada: backEnd/app.js. Se solicitar comando: npm start.
+- Instalação na raiz: npm ci. O postinstall instala as dependências do back-end.
+- Não há compilação do front-end. Se exigir comando de build: node --check backEnd/app.js.
+- A porta vem de PORT, fornecida pelo serviço. O padrão local é 8080.
+- Página inicial: /. Painel administrativo: /admin.html.
+
+## As dez variáveis de ambiente
+
+Preencher em Configurações de compilação → Editar → Variáveis de ambiente. Usar os dados reais do painel do banco, sem inserir credenciais no GitHub ou no chat.
+
+| Chave | Valor |
+| --- | --- |
+| NODE_ENV | production |
+| TZ | America/Sao_Paulo |
+| JWT_SECRET | Chave aleatória com pelo menos 32 caracteres |
+| ADMIN_EMAIL | Email para entrar no painel administrativo |
+| ADMIN_PASSWORD | Senha administrativa NOVA com pelo menos 16 caracteres |
+| DB_HOST | Nome do servidor MySQL mostrado no painel, sem presumir localhost |
+| DB_PORT | Porta mostrada no painel (normalmente 3306) |
+| DB_NAME | Nome completo do banco, incluindo o prefixo da conta |
+| DB_USER | Nome completo do usuário MySQL |
+| DB_PASSWORD | Senha do usuário MySQL; pode ser diferente de ADMIN_PASSWORD |
+
+Gerar JWT_SECRET no terminal local com:
+
+```sh
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
+
+Remover DATA_DIR se estiver cadastrado. As senhas antigas do repositório público não devem ser reutilizadas. Em produção o login administrativo usa somente ADMIN_EMAIL e ADMIN_PASSWORD do ambiente.
+
+Se o provedor oferecer TLS válido, habilitar DB_SSL=true. Não desabilitar a verificação do certificado. Para servidores MySQL caching_sha2_password sem TLS, o driver pode exigir DB_SERVER_PUBLIC_KEY com a chave pública RSA obtida e confirmada diretamente com o provedor; a recuperação automática de chave não é habilitada.
+
+## O que acontece no primeiro início
+
+A aplicação primeiro conecta ao banco e cria duas tabelas próprias, el_lobo_registros e el_lobo_meta, se ainda não existirem. O usuário MySQL precisa poder criar tabelas e executar SELECT, INSERT, UPDATE e DELETE nessas tabelas.
+
+Os registros mantêm o formato esperado pelo front-end, mas ficam em coluna JSON do MySQL, não em arquivos do servidor. Clientes, colaboradores, serviços, horários, bloqueios e agendamentos usam o banco. Índices únicos garantem um email por cliente e um agendamento confirmado por data/horário, inclusive com vários processos.
+
+Em banco novo, carrega somente serviços e horários do projeto uma única vez. Clientes, colaboradores, agendamentos e bloqueios começam vazios. Os JSON antigos não são apagados ou modificados, nem são importados automaticamente. Definir com o responsável se os registros antigos são de teste ou se precisam de migração ANTES da primeira implantação. Não implantar uma instalação vazia se for necessário importar os dados existentes para o mesmo banco: usar a importação descrita abaixo primeiro.
+
+Novos deploys não recarregam os dados iniciais, não restauram serviços apagados e não sobrescrevem alterações feitas no painel.
+
+## Importação opcional dos JSON existentes
+
+Somente se houver registros que devam ser preservados. Fazer backup privado dos seis JSON e um backup do banco. Importar antes de iniciar a aplicação, em um banco EL LOBO ainda vazio. Não disponibilizar backups ou senhas no repositório público.
+
+A pasta de backup precisa conter clientes.json, colaboradores.json, servicos.json, horarios.json, bloqueios.json e agendamentos.json. Validar primeiro, sem acessar o banco:
+
+```sh
+npm run importar-json -- --dir /caminho/do/backup-json
+```
+
+Configurar as variáveis DB_* no ambiente privado do computador que fará a importação. Se ele for externo à Hostinger, confirmar no provedor o acesso de rede e permitir somente o IP necessário. Não usar liberação ampla de IPs como padrão.
+
+Para efetivar no destino vazio:
+
+```sh
+npm run importar-json -- --dir /caminho/do/backup-json --confirmar
+```
+
+O importador preserva os IDs e hashes bcrypt dos clientes, converte senhas de colaboradores em texto para hashes bcrypt e grava todos os registros em uma transação. Se houver conflito, reverte as inserções. Recusa importar sobre tabelas já inicializadas ou com registros. Não executa DROP, TRUNCATE, REPLACE nem limpa dados existentes. Nunca executar comandos manuais para contornar essa proteção em um banco com dados reais; nesse caso planejar a migração com backup e revisão.
+
+## Primeira implantação e teste
+
+1. Conferir branch, arquivo de entrada e as dez variáveis no resumo da Hostinger. Usar o domínio temporário para testes.
+2. Definir se os dados antigos serão importados. Se sim, concluir a importação antes da primeira inicialização.
+3. Implantar e abrir os logs. A mensagem de sucesso inclui "com persistência MySQL". O servidor não recebe pedidos antes de concluir a conexão e a inicialização.
+4. Se houver erro de conexão, conferir DB_HOST, DB_PORT, DB_NAME, DB_USER e senha no painel privado. Confirmar com a Hostinger a conectividade entre o servidor da Web App e o servidor MySQL. Não presumir que a conexão de uma Web App é local; se precisar de acesso externo, usar somente o IP de saída confirmado pelo provedor.
+5. Abrir /admin.html e entrar com as credenciais do ambiente. Conferir serviços e configurar dias e horários de atendimento. O padrão do projeto atende somente sexta-feira; ajustar antes de convidar clientes.
+6. Criar dois clientes de teste. Testar reserva, Meus Agendamentos, reagendamento e cancelamento; um cliente não deve consultar ou alterar reservas de outro.
+7. Conferir painel, bloqueios, lista de clientes e financeiro.
+8. Executar um novo deploy e verificar que clientes, serviços, configurações e reservas permanecem no banco.
+9. Confirmar backups e restauração do MySQL no plano. Só então vincular ellobobarbershop.com, conferir HTTPS e concluir a verificação de email do domínio. Não remover o site PHP/HTML antigo sem backup e sem confirmar a troca.
+
+## Validação automatizada
+
+A suíte de integração usa um servidor MySQL de teste explicitamente selecionado, cria bancos isolados com prefixo ellobo_test_ e os remove ao final. Nunca usa DB_NAME de produção. O usuário de teste precisa poder criar e remover esses bancos temporários. Não executar contra o servidor real da Hostinger.
+
+```sh
+TEST_DB_HOST=127.0.0.1 TEST_DB_PORT=33316 TEST_DB_USER=usuario_teste TEST_DB_PASSWORD=senha_teste npm test
+```
+
+Para MySQL 8 com autenticação RSA sem TLS, usar TEST_DB_SERVER_PUBLIC_KEY_FILE apontando para a chave pública confirmada do servidor local de teste.
+
+A suíte verifica páginas, login, cadastro, unicidade de emails, isolamento entre clientes, CRUD administrativo, bloqueios, horários, validação de disponibilidade, cancelamento, reagendamento, persistência após reinício, inicialização única e importação transacional. Doze pedidos concorrentes em duas instâncias resultam em apenas uma reserva confirmada.
+
+As verificações locais não comprovam a conectividade com a conta Hostinger; essa etapa depende dos logs da primeira implantação. Nenhuma credencial real do usuário é utilizada nos testes.
+
+## Proteção das rotas
+
+- Públicas: cadastro/login, serviços, dias de atendimento e horários disponíveis. São necessárias para o fluxo do cliente.
+- Com JWT de cliente ou administrador: listar e criar agendamentos, cancelar e reagendar. A listagem do cliente é filtrada no servidor e alterações verificam o proprietário da reserva.
+- Exclusivas de administrador: listar clientes/colaboradores, consultar ou alterar bloqueios, alterar horários, criar/editar/remover serviços e remover agendamentos administrativamente.
+- JWT exige assinatura HS256 válida, emissor e audiência do EL LOBO, ID válido, perfil cliente/admin e expiração de duas horas. Tokens anteriores a essa atualização exigem novo login.
+- Respostas de clientes, colaboradores, bloqueios e agendamentos usam Cache-Control: no-store. A API não oferece CORS irrestrito; páginas e API devem ser acessadas pelo mesmo domínio.
+- /admin.html continua sendo uma página pública de login. Os dados e ações administrativos são protegidos no servidor, independentemente do que o navegador mostre.
+- Textos vindos de cadastros e da API são escapados antes de compor o HTML, evitando execução de código inserido em nomes, contatos e descrições.
+
+Após implantar essa atualização, sair e entrar novamente nas contas. Nenhuma tabela ou registro é apagado pela atualização de autenticação.
+
+Na instalação atual, o suporte da Hostinger confirmou DB_HOST=127.0.0.1 para a conexão interna. Manter conexões externas desativadas; não substituir o host por srv887.hstgr.io, destinado à conexão remota, sem orientação do provedor.
+
+## Confirmação de novos agendamentos por email
+
+O layout administrativo é responsivo e os botões de navegação abrem somente uma seção por vez. A mudança mantém a identidade preta/dourada e as ações existentes.
+
+O envio de confirmação é opcional e permanece desligado por padrão. Para Gmail:
+
+1. Na conta Google que será remetente, habilitar a verificação em duas etapas.
+2. Abrir https://myaccount.google.com/apppasswords e criar uma senha de app para EL LOBO. Se essa opção não estiver disponível, verificar as políticas da conta Google ou utilizar uma caixa SMTP da Hostinger.
+3. Cadastrar na Hostinger, nas variáveis privadas da Web App:
+
+| Chave | Valor |
+| --- | --- |
+| EMAIL_ENABLED | true |
+| SMTP_HOST | smtp.gmail.com |
+| SMTP_PORT | 465 |
+| SMTP_USER | Endereço Gmail que envia as mensagens |
+| SMTP_PASS | Senha de app gerada pelo Google, sem os espaços de apresentação |
+| EMAIL_ADMIN_TO | Endereço que receberá os alertas administrativos |
+
+Não publicar a senha de app no GitHub ou enviá-la no chat. SMTP_USER pode ser o mesmo endereço de EMAIL_ADMIN_TO. Não alterar ADMIN_PASSWORD ou DB_PASSWORD para configurar emails. Para uma caixa Hostinger, usar o servidor e a porta SMTP confirmados pelo provedor (465 com TLS ou 587 com STARTTLS).
+
+O deploy cria a tabela adicional el_lobo_emails, sem remover ou alterar os registros da agenda. Com o envio habilitado e os campos SMTP válidos, um novo agendamento confirmado insere dois avisos na mesma transação: um para o cliente e outro para o administrador. O email inclui serviço, data, horário, valor e código; o aviso administrativo também inclui nome e telefone do cliente.
+
+A fila é processada a cada cinco segundos. Falhas SMTP não cancelam reservas; há até cinco tentativas por mensagem, com espera crescente. A fila persiste entre deploys e usa uma trava temporária para evitar processamento simultâneo por vários servidores. Como em filas de entrega pelo menos uma vez, uma interrupção após o servidor SMTP aceitar a mensagem e antes de salvar o resultado pode causar repetição. O aceite SMTP não garante chegada à caixa principal; verificar Spam e limites da conta Gmail.
+
+Emails desativados não geram avisos retroativos quando o envio é ativado. Cancelamentos e reagendamentos continuam funcionando, mas não geram emails nesta versão, que confirma apenas novas reservas. Para habilitar com segurança, concluir a configuração SMTP, implantar e realizar um agendamento de teste com um endereço próprio; verificar as duas caixas e os logs da aplicação. Se SMTP estiver incompleto, a aplicação mantém o envio desligado e informa isso nos logs, preservando o funcionamento da agenda.
+
+A fila pode ser inspecionada pelo phpMyAdmin, na tabela el_lobo_emails, pelos campos estado, tentativas e ultimo_erro. Os logs registram apenas códigos de falha, sem senhas ou conteúdo das mensagens. Estados possíveis: pendente, processando, enviado e falhou.
+
+## Contato, busca e exclusão no administrador
+
+Em Agendamentos, cada reserva com telefone válido tem um botão WhatsApp que abre uma nova aba com mensagem pronta. O administrador revisa e envia manualmente. Telefones nacionais precisam de DDD e recebem o código 55; números internacionais devem informar + e o código do país. Telefone inválido não gera link.
+
+Em Clientes, a busca filtra por nome (sem diferenciar maiúsculas ou acentos) ou telefone (ignorando máscara), mostra a contagem e permite limpar o filtro. A busca utiliza somente os dados já obtidos pela sessão administrativa, sem criar uma API pública de clientes.
+
+Excluir serviços, excluir bloqueios e remover agendamentos exige confirmação contextual com nome ou data/horário e aviso de irreversibilidade. Cancelar a confirmação não envia requisição de exclusão. Esta atualização não requer variáveis ou alterações no banco.
+
+## Experiência de escolha e agendamentos do cliente
+
+Os campos de serviço, data e horário usam uma janela de escolhas no estilo do site, com folha inferior no celular, busca para listas longas e navegação por teclado. Os select originais continuam sendo a fonte dos valores enviados e o fallback quando dialog não é suportado. A validação obrigatória abre a janela do campo faltante; o reset do formulário atualiza o texto dos botões.
+
+Corte Masculino tem destaque de especialidade; Corte Simples foi acrescentado aos cards de apresentação. A primeira inicialização desta versão renomeia somente serviços do catálogo com nome Pezinho para Acabamento, mantendo IDs, preço, duração e todos os registros históricos de agendamento. Uma chave em el_lobo_meta torna essa mudança pontual, sem reescrever o catálogo a cada deploy. Não é necessário alterar variáveis de ambiente.
+
+Os agendamentos confirmados mantêm indicador verde com "Tá marcado!". As ações são "Bora remarcar?" e "Vai Ramelar?", acompanhadas de descrições explícitas de reagendamento e cancelamento e mantendo a confirmação antes de cancelar. Cancelados aparecem em estado neutro, sem botões de alteração.
