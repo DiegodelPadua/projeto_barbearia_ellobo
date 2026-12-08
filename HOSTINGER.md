@@ -191,3 +191,17 @@ Datas específicas abertas em Trabalhar numa data são exceções ao limite. Nat
 A API pública /horarios retorna janelaAgendamento e datasDisponiveis calculadas pelo servidor, sem cache. O cliente usa a mesma lista no agendamento e no reagendamento. Consultas de horários, criação e reagendamento verificam o prazo também no servidor; campos enviados pelo cliente não podem desativá-lo. A gravação revalida a regra sob a mesma trava transacional da agenda.
 
 A API /configuracao-agenda (GET e PUT com semanas inteiro) é exclusiva do administrador. Consultas e operações feitas por administrador autenticado podem trabalhar fora da janela dos clientes, permitindo visualizar datas futuras na agenda do painel. Reservas futuras já existentes permanecem visíveis, confirmadas e canceláveis; reduzir o prazo não as remove. Novos agendamentos e alterações pelo cliente obedecem à janela vigente e às exceções explícitas.
+
+## Curso de barbearia e interessados
+
+A página /curso.html é acessível pelo menu Curso e pela chamada na página inicial. Apresenta Diego de Pádua como professor com mais de 10 anos de experiência e uma proposta introdutória sobre máquinas, tesouras, produtos e organização/higiene. Duração, formato e programação completa das aulas permanecem a combinar; não há anúncio de preço, certificação ou matrícula automática.
+
+O guia público /materiais/guia-inicial-barbeiro-el-lobo.pdf tem sete páginas e está incluído no deploy. O script scripts/gerar-guia-curso.py permite regenerá-lo em um computador com Python, reportlab e as fontes DejaVu Sans; não é executado na hospedagem Node.js.
+
+O formulário pede nome, WhatsApp com DDD, momento de aprendizagem e autorização explícita para contato sobre o curso. Email e mensagem são opcionais. Após registrar, mostra um link que abre o WhatsApp de Diego no número informado, +55 11 95175-2200, com mensagem pronta e envio manual. O clique registra WhatsApp aberto, sem afirmar envio ou leitura. A chave do formulário torna reenvios na mesma sessão idempotentes e permite corrigir os dados informados sem duplicar o cadastro.
+
+No painel, Curso de Barbearia → Ver Interessados mostra contatos, mensagem, data de cadastro, situação e abertura registrada do WhatsApp. Permite abrir conversa, marcar como contatado, excluir mediante confirmação e alterar o destino/pausar novos cadastros. As APIs administrativas exigem JWT de administrador e não expõem a chave do formulário. Nenhum agendamento ou cadastro de cliente é criado ao demonstrar interesse no curso.
+
+As contagens de acesso e clique no PDF são anônimas e deduplicadas por sessão de navegação/dia; não identificam a pessoa que apenas visita. O nome aparece somente depois do cadastro voluntário. Cliques no PDF não comprovam conclusão do download e abertura de WhatsApp não comprova mensagem enviada. Não são armazenados IP ou impressão digital do dispositivo para essas contagens. A página explica o uso dos dados e oferece a exclusão pelo contato da barbearia.
+
+Os dados usam os tipos curso_interesses e curso_eventos na tabela MySQL existente, e as configurações usam el_lobo_meta. Não é necessário criar banco, tabela ou variáveis. O padrão é receber interessados no WhatsApp fornecido; o painel permite pausar quando necessário. O conteúdo do PDF é introdutório e não substitui orientação profissional, normas sanitárias ou os manuais dos equipamentos.

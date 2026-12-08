@@ -150,3 +150,7 @@ button.dia-calendario:hover{background:#23211a;border-color:#ad923a}
 .form-prazo-agenda{display:grid;grid-template-columns:minmax(0,280px) auto;gap:14px;align-items:end;justify-content:start}
 #resumo-prazo-agenda{margin:16px 0 0;color:#e1cf8c;font-size:14px;line-height:1.6}
 @media(max-width:480px){.form-prazo-agenda{grid-template-columns:minmax(0,1fr)}.form-prazo-agenda button{width:100%}}
+.curso-resumo{grid-template-columns:repeat(4,minmax(0,1fr))}.curso-config{display:flex;flex-wrap:wrap;align-items:end;gap:18px}.curso-config>.campo-horario{flex:1 1 240px}.curso-publicado{display:flex;align-items:center;gap:10px;font-size:14px}.curso-publicado input{width:18px;min-height:18px;accent-color:var(--dourado)}.lista-interessados-curso{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.acoes-curso{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}.acoes-curso>*{flex:1 1 150px}.interessado-curso{margin:0}.interessado-curso p{font-size:14px;white-space:pre-wrap}
+@media(max-width:760px){.curso-resumo{grid-template-columns:repeat(2,minmax(0,1fr))}.lista-interessados-curso{grid-template-columns:minmax(0,1fr)}.curso-config{align-items:stretch}.curso-config>button{width:100%}}
+
+.curso-resumo .dashboard-card:nth-child(n){grid-column:auto}

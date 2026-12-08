@@ -120,11 +120,14 @@ async function requisicaoAPI(url, opcoes = {}) {
         location.reload()
     })
 
+    const btnCurso = document.getElementById('btn-curso')
+    const secaoCurso = document.getElementById('secao-curso')
+
     // Apenas uma seção aberta por vez; aria-expanded também acompanha o estado visual.
     const secoes = [
         [secaoClientes, btnClientes], [secaoServicos, btnGerenciarServicos],
         [secaoHorarios, btnGerenciarHorarios], [secaoBloqueios, btnGerenciarBloqueios],
-        [secaoAgendamentos, btnVerAgendamentos], [secaoAgendaMes, btnAgendaMes]
+        [secaoAgendamentos, btnVerAgendamentos], [secaoAgendaMes, btnAgendaMes], [secaoCurso, btnCurso]
     ]
     secoes.forEach(([secao, botao]) => {
         botao.setAttribute('aria-controls', secao.id)
@@ -287,6 +290,69 @@ async function requisicaoAPI(url, opcoes = {}) {
             else alert(dados.message)
         } catch (erro) {alert('Não foi possível salvar o prazo da agenda.')}
         finally {botao.disabled = false}
+    })
+
+    const listaCurso = document.getElementById('lista-interessados-curso')
+    const configurarCurso = document.getElementById('form-config-curso')
+    btnCurso.addEventListener('click', () => {alternarSecao(secaoCurso); carregarCurso().catch(() => alert('Não foi possível carregar os interessados.'))})
+    async function carregarCurso() {
+        const resposta = await requisicaoAPI('/curso/admin', {headers:{Authorization:`Bearer ${tokenAdmin}`}})
+        if (!resposta.ok) return
+        const dados = await resposta.json()
+        for (const campo of ['visitas','cadastros','whatsapp','downloads']) document.getElementById(`curso-total-${campo}`).textContent = dados.resumo[campo]
+        document.getElementById('curso-whatsapp').value = dados.configuracao.whatsapp
+        document.getElementById('curso-publicado').checked = dados.configuracao.publicado
+        listaCurso.replaceChildren()
+        if (!dados.interessados.length) {
+            const vazio = document.createElement('p'); vazio.textContent = 'Nenhum interessado cadastrado ainda.'; listaCurso.appendChild(vazio)
+        }
+        dados.interessados.forEach(pessoa => {
+            const card = document.createElement('article'); card.className = 'card-cliente interessado-curso'
+            const nome = document.createElement('h3'); nome.textContent = pessoa.nome; card.appendChild(nome)
+            const linhas = [
+                `WhatsApp: ${pessoa.telefone}`, `Email: ${pessoa.email || 'Não informado'}`,
+                `Momento: ${{iniciante:'Quer começar do zero','ja-corto':'Já corta e quer evoluir','quero-conhecer':'Quer conhecer a profissão'}[pessoa.experiencia] || pessoa.experiencia}`,
+                `Cadastro: ${new Date(pessoa.criadoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}`,
+                `Situação: ${pessoa.status === 'contatado' ? 'Contatado' : 'Novo interessado'}`,
+                pessoa.whatsappAbertoEm ? `✓ WhatsApp aberto em ${new Date(pessoa.whatsappAbertoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}` : 'Ainda não registrou abertura do WhatsApp'
+            ]
+            if (pessoa.mensagem) linhas.push(`Mensagem: ${pessoa.mensagem}`)
+            linhas.forEach(texto => {const p = document.createElement('p'); p.textContent = texto; card.appendChild(p)})
+            const acoes = document.createElement('div'); acoes.className = 'acoes-curso'
+            const numero = telefoneParaWhatsApp(pessoa.telefone)
+            if (numero) {
+                const contato = document.createElement('a'); contato.className = 'btn-whatsapp'; contato.textContent = 'Conversar no WhatsApp'
+                const url = new URL(`https://wa.me/${numero}`); url.searchParams.set('text',`Olá, ${pessoa.nome}! Aqui é o Diego, da EL LOBO. Vi seu interesse no curso de barbearia. Vamos conversar?`)
+                contato.href = url.href; contato.target = '_blank'; contato.rel = 'noopener noreferrer'; acoes.appendChild(contato)
+            }
+            const status = document.createElement('button'); status.type = 'button'; status.textContent = pessoa.status === 'contatado' ? 'Marcar como novo' : 'Marcar contatado'
+            status.addEventListener('click', async () => {
+                status.disabled = true
+                try {
+                    const resposta = await requisicaoAPI(`/curso/admin/interesses/${pessoa.id}`, {method:'PUT',headers:{Authorization:`Bearer ${tokenAdmin}`,'Content-Type':'application/json'},body:JSON.stringify({status:pessoa.status === 'contatado' ? 'novo' : 'contatado'})})
+                    if (resposta.ok) await carregarCurso(); else alert('Não foi possível atualizar o cadastro.')
+                } catch {alert('Não foi possível atualizar o cadastro.')} finally {status.disabled = false}
+            })
+            const remover = document.createElement('button'); remover.type = 'button'; remover.className = 'btn-deletar'; remover.textContent = 'Excluir cadastro'
+            remover.addEventListener('click', async () => {
+                if (!confirm(`Excluir o interesse de ${pessoa.nome}? Os dados de contato serão removidos e a ação não pode ser desfeita.`)) return
+                try {
+                    const resposta = await requisicaoAPI(`/curso/admin/interesses/${pessoa.id}`, {method:'DELETE',headers:{Authorization:`Bearer ${tokenAdmin}`}})
+                    if (resposta.ok) await carregarCurso(); else alert('Não foi possível excluir o cadastro.')
+                } catch {alert('Não foi possível excluir o cadastro.')}
+            })
+            acoes.append(status,remover);card.appendChild(acoes);listaCurso.appendChild(card)
+        })
+    }
+    configurarCurso.addEventListener('submit', async evento => {
+        evento.preventDefault()
+        const botao = configurarCurso.querySelector('button'); botao.disabled = true
+        try {
+            const resposta = await requisicaoAPI('/curso/admin/configuracao', {method:'PUT',headers:{Authorization:`Bearer ${tokenAdmin}`,'Content-Type':'application/json'},
+                body:JSON.stringify({publicado:document.getElementById('curso-publicado').checked,whatsapp:document.getElementById('curso-whatsapp').value})})
+            if (resposta.ok) {await carregarCurso();alert('Configuração do curso salva.')}
+            else alert((await resposta.json()).message)
+        } catch {alert('Não foi possível salvar a configuração.')} finally {botao.disabled = false}
     })
 
     function abrirPainel(){

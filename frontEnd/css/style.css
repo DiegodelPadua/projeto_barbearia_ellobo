@@ -953,3 +953,9 @@ header nav a.link-equipe:hover{color:#d4af37}
 .aviso-proximo-servico[hidden]{display:none}
 @media(max-width:600px){.convite-servico{margin:auto 0 0;width:100%;max-width:none;border-radius:24px 24px 0 0;padding:26px 20px max(24px,env(safe-area-inset-bottom))}}
 .convite-servico:not([open]){display:none}
+
+.chamada-curso{display:flex;align-items:center;justify-content:space-between;gap:28px;margin:20px 8% 60px;padding:32px;border:1px solid #89713a;border-radius:20px;background:linear-gradient(120deg,#272315,#111)}
+.chamada-curso span{color:#c6ab62;font-size:10px;font-weight:700;letter-spacing:.1em}.chamada-curso h2{font-size:32px;color:#d4af37;margin:12px 0}.chamada-curso p{color:#ccc;line-height:1.6;max-width:65ch}
+.chamada-curso a{flex-shrink:0;display:inline-flex;min-height:48px;align-items:center;padding:14px 20px;border-radius:10px;background:#d4af37;color:#111;font-weight:700;text-decoration:none}
+@media(max-width:650px){.chamada-curso{margin:16px 20px 40px;padding:24px;flex-direction:column;align-items:stretch}.chamada-curso a{justify-content:center}.chamada-curso h2{font-size:28px}}
+@media(max-width:480px){header nav{gap:8px}header nav a{font-size:13px}header nav a.link-equipe{padding-left:8px}}

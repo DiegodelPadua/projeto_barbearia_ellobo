@@ -135,7 +135,27 @@
                     </button>
                 </div>
 
+                <div class="admin-card">
+                    <h2>Curso de Barbearia</h2><p>Acompanhe os interessados e os acessos ao curso.</p><button id="btn-curso">Ver Interessados</button>
+                </div>
             </div>
+
+            <section class="secao-admin escondido" id="secao-curso">
+                <h2>Interessados no curso</h2>
+                <p class="descricao-secao">Visitas e cliques no PDF são contagens anônimas por sessão de navegação e dia. Nome e contato aparecem somente após o cadastro. “WhatsApp aberto” não confirma envio ou leitura de mensagem.</p>
+                <div class="dashboard-resumo curso-resumo">
+                    <div class="dashboard-card"><h3>Visitas ao curso</h3><strong id="curso-total-visitas">0</strong></div>
+                    <div class="dashboard-card"><h3>Cadastros no painel</h3><strong id="curso-total-cadastros">0</strong></div>
+                    <div class="dashboard-card"><h3>Abriram o WhatsApp</h3><strong id="curso-total-whatsapp">0</strong></div>
+                    <div class="dashboard-card"><h3>Cliques no PDF</h3><strong id="curso-total-downloads">0</strong></div>
+                </div>
+                <form id="form-config-curso" class="config-data-especifica curso-config">
+                    <label class="campo-horario">WhatsApp do curso com DDD<input type="tel" id="curso-whatsapp" required maxlength="24"></label>
+                    <label class="curso-publicado"><input type="checkbox" id="curso-publicado"> Receber novos interessados</label>
+                    <button type="submit">Salvar configuração</button>
+                </form>
+                <div id="lista-interessados-curso" class="lista-interessados-curso"></div>
+            </section>
 
             <section class="secao-admin escondido" id="secao-clientes">
 

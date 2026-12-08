@@ -79,6 +79,7 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
             ['GET', '/clientes'], ['GET', '/colaboradores'], ['GET', '/bloqueios'],
             ['GET', '/expedientes'], ['PUT', '/expedientes/2027-02-07'], ['DELETE', '/expedientes/2027-02-07'],
             ['GET', '/configuracao-agenda'], ['PUT', '/configuracao-agenda'],
+            ['GET', '/curso/admin'], ['PUT', '/curso/admin/configuracao'], ['PUT', '/curso/admin/interesses/1'], ['DELETE', '/curso/admin/interesses/1'],
             ['POST', '/servicos'], ['PUT', '/servicos/1'], ['DELETE', '/servicos/1'],
             ['PUT', '/horarios/1'], ['POST', '/bloqueios'], ['DELETE', '/bloqueios/1'],
             ['PUT', '/agendamentos/1/remover-admin'], ['DELETE', '/agendamentos/1/remover-admin']
@@ -314,6 +315,39 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         a = await iniciar()
         assert.equal((await req(a,'/configuracao-agenda','GET',undefined,admin)).body.janelaAgendamento.semanas,4)
         assert.equal((await req(a,'/agendamentos','GET',undefined,admin)).body.quantidade,antes+1)
+    })
+
+    await t.test('curso registra cliques anônimos e contatos consentidos com acesso administrativo', async () => {
+        const chave='a'.repeat(48),visita='b'.repeat(48)
+        assert.equal((await req(a,'/curso')).body.whatsapp,'5511951752200')
+        assert.equal((await req(a,'/curso/eventos','POST',{tipo:'pagina',chave:visita})).code,204)
+        assert.equal((await req(b,'/curso/eventos','POST',{tipo:'pagina',chave:visita})).code,204)
+        assert.equal((await req(a,'/curso/eventos','POST',{tipo:'pdf',chave:visita})).code,204)
+        const payload={nome:'Interessado Teste',telefone:'(11) 98765-4321',email:'aluno@example.test',experiencia:'iniciante',mensagem:'Quero entender as máquinas.',consentimento:true,chave}
+        assert.equal((await req(a,'/curso/interesses','POST',{...payload,consentimento:false})).code,400)
+        assert.equal((await req(a,'/curso/interesses','POST',{...payload,telefone:'123'})).code,400)
+        const cadastro=await req(a,'/curso/interesses','POST',payload)
+        assert.equal(cadastro.code,201)
+        const url=new URL(cadastro.body.urlWhatsApp)
+        assert.equal(url.origin,'https://wa.me');assert.equal(url.pathname,'/5511951752200')
+        assert.ok(url.searchParams.get('text').includes('Interessado Teste'))
+        assert.equal((await req(b,'/curso/interesses','POST',payload)).body.id,cadastro.body.id)
+        await req(a,`/curso/interesses/${cadastro.body.id}/whatsapp`,'POST',{chave:'c'.repeat(48)})
+        let painel=(await req(a,'/curso/admin','GET',undefined,admin)).body
+        assert.equal(painel.interessados.length,1);assert.equal(painel.interessados[0].whatsappAbertoEm,null)
+        assert.equal(painel.resumo.visitas,1);assert.equal(painel.resumo.downloads,1)
+        assert.ok(!('chaveHash' in painel.interessados[0]));assert.ok(painel.interessados[0].consentimentoEm)
+        assert.equal((await req(a,`/curso/interesses/${cadastro.body.id}/whatsapp`,'POST',{chave})).code,204)
+        assert.equal((await req(a,`/curso/admin/interesses/${cadastro.body.id}`,'PUT',{status:'contatado'},admin)).code,200)
+        painel=(await req(a,'/curso/admin','GET',undefined,admin)).body
+        assert.equal(painel.resumo.whatsapp,1);assert.equal(painel.interessados[0].status,'contatado')
+        assert.equal((await req(a,'/curso/admin/configuracao','PUT',{publicado:false,whatsapp:'11951752200'},admin)).code,200)
+        assert.equal((await req(a,'/curso/interesses','POST',payload)).code,409)
+        assert.equal((await req(a,'/curso/admin/configuracao','PUT',{publicado:true,whatsapp:'11951752200'},admin)).code,200)
+        const saiu=new Promise(resolve=>a.processo.once('exit',resolve));a.processo.kill();await saiu;a=await iniciar()
+        assert.equal((await req(a,'/curso/admin','GET',undefined,admin)).body.interessados.length,1)
+        assert.equal((await req(a,`/curso/admin/interesses/${cadastro.body.id}`,'DELETE',undefined,admin)).code,200)
+        assert.equal((await req(a,'/curso/admin','GET',undefined,admin)).body.interessados.length,0)
     })
 
 })

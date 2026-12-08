@@ -1,6 +1,6 @@
 const pool = require('../config/db')
 
-const tipos = new Set(['clientes', 'colaboradores', 'servicos', 'horarios', 'bloqueios', 'agendamentos', 'expedientes'])
+const tipos = new Set(['clientes', 'colaboradores', 'servicos', 'horarios', 'bloqueios', 'agendamentos', 'expedientes', 'curso_interesses', 'curso_eventos'])
 function conferirTipo(tipo) {
     if (!tipos.has(tipo)) throw new Error('Tipo de registro inválido.')
 }
@@ -109,6 +109,7 @@ async function remover(tipo, id) {
 
 async function inicializar() {
     await criarEstrutura()
+    await require('./cursoDAO').inicializar()
     await require('../services/avisosEmail').criarTabela()
     await transacao(async conexao => {
         const [estado] = await conexao.execute("SELECT valor FROM el_lobo_meta WHERE chave = 'inicializado' FOR UPDATE")
