@@ -56,6 +56,10 @@ async function consultar(data, ignorarId, opcoes = {}) {
     const [horarios, bloqueios, agendamentos, datasEspecificas] = await Promise.all([
         store.listar('horarios', conexao), store.listar('bloqueios', conexao), store.listar('agendamentos', conexao), store.listar('expedientes', conexao)
     ])
+    const janela = require('./janelaAgenda')
+    if (!janela.permite(data, await janela.obter(conexao), datasEspecificas, opcoes.ignorarJanela === true)) {
+        return {status:true, data, diaSemana:dias[new Date(`${data}T12:00:00Z`).getUTCDay()], horariosDisponiveis:[]}
+    }
     return calcular(data, horarios, bloqueios, agendamentos, duracao, ignorarId, datasEspecificas)
 }
 module.exports = {consultar, calcular, dataValida, horaValida, duracaoValida}

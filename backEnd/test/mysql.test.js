@@ -57,6 +57,8 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
     const adminLogin = await req(a, '/colaboradores/login', 'POST', {email: ambiente.ADMIN_EMAIL, senha: ambiente.ADMIN_PASSWORD})
     assert.equal(adminLogin.code, 200)
     const admin = adminLogin.body.token
+    // Cenários legados usam datas de janeiro/fevereiro; abrir o horizonte explicitamente no banco isolado.
+    assert.equal((await req(a, '/configuracao-agenda', 'PUT', {semanas:12}, admin)).code,200)
     const usuarios = []
     for (let i = 0; i < 2; i++) {
         const res = await req(a, '/clientes/cadastro', 'POST', {nome: `Teste ${i}`, email: `${i}@example.test`, telefone: '000000000', senha: 'senha-teste-12345'})
@@ -76,6 +78,7 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         const rotas = [
             ['GET', '/clientes'], ['GET', '/colaboradores'], ['GET', '/bloqueios'],
             ['GET', '/expedientes'], ['PUT', '/expedientes/2027-02-07'], ['DELETE', '/expedientes/2027-02-07'],
+            ['GET', '/configuracao-agenda'], ['PUT', '/configuracao-agenda'],
             ['POST', '/servicos'], ['PUT', '/servicos/1'], ['DELETE', '/servicos/1'],
             ['PUT', '/horarios/1'], ['POST', '/bloqueios'], ['DELETE', '/bloqueios/1'],
             ['PUT', '/agendamentos/1/remover-admin'], ['DELETE', '/agendamentos/1/remover-admin']
@@ -277,6 +280,40 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         a = await iniciar()
         assert.ok((await req(a,url)).body.horariosDisponiveis.includes('11:00'))
         assert.equal((await req(a,'/horarios')).body.horarios.find(item => item.id === domingo.id).trabalha,false)
+    })
+
+    await t.test('janela semanal bloqueia cliente no servidor, libera extras e permite configuração administrativa', async () => {
+        const antes = (await req(a, '/agendamentos', 'GET', undefined, admin)).body.quantidade
+        assert.equal((await req(a, '/configuracao-agenda', 'PUT', {semanas:0}, admin)).code,400)
+        assert.equal((await req(a, '/configuracao-agenda', 'PUT', {semanas:13}, admin)).code,400)
+        const padrao = await req(a, '/configuracao-agenda', 'PUT', {semanas:1}, admin)
+        assert.equal(padrao.code,200)
+        const janela = padrao.body.janelaAgendamento
+        const seguinte = new Date(`${janela.ultimaData}T12:00:00Z`); seguinte.setUTCDate(seguinte.getUTCDate()+1)
+        const data = seguinte.toISOString().slice(0,10)
+        const outra = new Date(seguinte); outra.setUTCDate(outra.getUTCDate()+7)
+        const outraData = outra.toISOString().slice(0,10)
+        const curto = (await req(a,'/servicos')).body.servicos.find(item=>Number(item.duracao)===30)
+        const url = `/horarios/disponiveis?data=${data}&idServico=${curto.id}`
+        assert.deepEqual((await req(a,url)).body.horariosDisponiveis,[])
+        assert.ok((await req(a,url,'GET',undefined,admin)).body.horariosDisponiveis.includes('09:00'))
+        assert.equal((await req(a,'/agendamentos','POST',{data,horario:'10:00',idServico:curto.id,ignorarJanela:true,tipo:'admin'},token)).code,409)
+        assert.deepEqual((await req(a,url+'&ignorarJanela=true')).body.horariosDisponiveis,[])
+        const publico = (await req(a,'/horarios')).body
+        assert.ok(!publico.datasDisponiveis.includes(data))
+        assert.equal(publico.janelaAgendamento.semanas,1)
+        assert.equal((await req(a,`/expedientes/${data}`,'PUT',{inicio:'09:00',fim:'13:00',intervalo:30},admin)).code,200)
+        assert.ok((await req(a,'/horarios')).body.datasDisponiveis.includes(data))
+        const reserva = await req(a,'/agendamentos','POST',{data,horario:'10:00',idServico:curto.id},token)
+        assert.equal(reserva.code,201)
+        assert.equal((await req(a,`/agendamentos/${reserva.body.agendamento.id}/reagendar`,'PUT',{data:outraData,horario:'10:00'},token)).code,409)
+        assert.equal((await req(a,'/agendamentos','GET',undefined,admin)).body.quantidade,antes+1)
+        assert.equal((await req(a,'/configuracao-agenda','PUT',{semanas:4},admin)).code,200)
+        assert.ok((await req(a,'/horarios')).body.datasDisponiveis.includes(outraData))
+        const saiu = new Promise(resolve=>a.processo.once('exit',resolve));a.processo.kill();await saiu
+        a = await iniciar()
+        assert.equal((await req(a,'/configuracao-agenda','GET',undefined,admin)).body.janelaAgendamento.semanas,4)
+        assert.equal((await req(a,'/agendamentos','GET',undefined,admin)).body.quantidade,antes+1)
     })
 
 })

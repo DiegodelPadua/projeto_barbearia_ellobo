@@ -158,7 +158,7 @@ Os agendamentos confirmados mantêm indicador verde com "Tá marcado!". As açõ
 
 ## Mais de um serviço na mesma visita
 
-Após cada reserva confirmada, o cliente vê "Bora fechar o visual?" com "Bora, mais um!" e "Hoje é só!". A primeira opção mantém a data, pede outro serviço e sugere o primeiro horário disponível depois do fim do atendimento anterior. A sugestão não é uma reserva: o cliente precisa confirmar novamente. Ao terminar ou fechar a janela, as reservas já feitas continuam confirmadas. Sem encaixe no dia original, é possível escolher outra data sem perder o que já foi marcado.
+Após cada reserva confirmada, o cliente vê "Bora fechar o visual?" com "Bora, mais um!" e "Hoje é só!". A primeira opção mantém a data, pede outro serviço e sugere o primeiro horário disponível depois do fim do atendimento anterior. A sugestão não é uma reserva: o cliente precisa confirmar novamente. Ao terminar ou fechar a janela, as reservas já feitas continuam confirmadas. Sem encaixe no dia original, é possível escolher outra data liberada sem perder o que já foi marcado.
 
 Cada serviço permanece em uma reserva independente, com confirmação por email, cancelamento e reagendamento próprios conforme os recursos já configurados. Nenhuma nova variável de ambiente é necessária.
 
@@ -176,6 +176,18 @@ Na Agenda do Mês, selecionar o mês e clicar em um dia livre a partir de hoje a
 
 Datas específicas são armazenadas no MySQL, no tipo expedientes da tabela já existente. Nenhuma nova variável ou tabela é necessária. A API /expedientes (GET, PUT /:data e DELETE /:data) é exclusiva de administradores e usa a mesma trava transacional da agenda. O servidor impede reduzir/remover um expediente quando isso deixaria reservas confirmadas fora do horário de atendimento. Nenhum agendamento é cancelado automaticamente.
 
-A consulta pública /horarios inclui datasEspecificas futuras, sem campos privados. O cliente vê as aberturas na escolha de datas, inclusive quando estiverem além dos 60 dias da grade semanal. A disponibilidade, a criação e o reagendamento consideram primeiro o expediente específico da data, depois o padrão semanal, respeitando durações e bloqueios.
+A consulta pública /horarios inclui datasEspecificas futuras, sem campos privados. O cliente vê as aberturas na escolha de datas, mesmo quando estiverem fora do prazo comum de agendamento. A disponibilidade, a criação e o reagendamento consideram primeiro o expediente específico da data, depois o padrão semanal, respeitando durações e bloqueios.
 
 Durante a verificação geral, o processamento da fila de email recebeu retry limitado de transações rejeitadas por deadlock na etapa de reserva do trabalho, antes de qualquer envio SMTP. O retry faz rollback e libera a conexão antes de tentar novamente, sem repetir uma mensagem já enviada.
+
+## Somente a semana atual para clientes
+
+O padrão é 1 semana de calendário, de segunda a domingo, usando America/Sao_Paulo. Não é uma janela móvel de sete dias: na sexta-feira, por exemplo, libera apenas até domingo; na segunda-feira, abre a nova semana automaticamente. Datas anteriores ao dia atual não entram na janela.
+
+Em Horários → Prazo da agenda do cliente, o administrador pode configurar de 1 a 12 semanas, sempre contando a atual. A configuração persiste no MySQL, na chave janela-semanas de el_lobo_meta. O deploy cria somente o valor padrão quando ainda não houver configuração; não redefine ajustes já salvos e não exige variáveis novas.
+
+Datas específicas abertas em Trabalhar numa data são exceções ao limite. Natal, Ano-Novo ou qualquer outra data futura explicitamente liberada continuam aparecendo fora da semana comum, respeitando os horários, bloqueios e duração dos serviços.
+
+A API pública /horarios retorna janelaAgendamento e datasDisponiveis calculadas pelo servidor, sem cache. O cliente usa a mesma lista no agendamento e no reagendamento. Consultas de horários, criação e reagendamento verificam o prazo também no servidor; campos enviados pelo cliente não podem desativá-lo. A gravação revalida a regra sob a mesma trava transacional da agenda.
+
+A API /configuracao-agenda (GET e PUT com semanas inteiro) é exclusiva do administrador. Consultas e operações feitas por administrador autenticado podem trabalhar fora da janela dos clientes, permitindo visualizar datas futuras na agenda do painel. Reservas futuras já existentes permanecem visíveis, confirmadas e canceláveis; reduzir o prazo não as remove. Novos agendamentos e alterações pelo cliente obedecem à janela vigente e às exceções explícitas.

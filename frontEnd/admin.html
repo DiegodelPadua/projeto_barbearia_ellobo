@@ -182,6 +182,18 @@
                     Configure os dias de trabalho, horário de início, horário de encerramento e intervalo entre atendimentos.
                 </p>
 
+                <div class="config-data-especifica">
+                    <h3>Prazo da agenda do cliente</h3>
+                    <p>1 semana libera somente a semana atual, de segunda a domingo. Na segunda-feira, a próxima abre automaticamente. Datas específicas ficam liberadas à parte.</p>
+                    <form id="form-prazo-agenda" class="form-prazo-agenda">
+                        <label class="campo-horario">Semanas abertas (inclui a atual)
+                            <input type="number" id="semanas-agenda" min="1" max="12" step="1" value="1" required>
+                        </label>
+                        <button type="submit">Salvar prazo</button>
+                    </form>
+                    <p id="resumo-prazo-agenda" role="status" aria-live="polite"></p>
+                </div>
+
                 <div class="config-data-especifica" id="config-data-especifica">
                     <h3>Trabalhar numa data</h3>
                     <p>Abra uma data só, sem mudar sua semana inteira. Os bloqueios cadastrados continuam valendo.</p>

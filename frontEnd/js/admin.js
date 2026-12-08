@@ -255,12 +255,39 @@ async function requisicaoAPI(url, opcoes = {}) {
     async function abrirExpediente(data) {
         dataExpediente.value = data
         if (secaoHorarios.classList.contains('escondido')) alternarSecao(secaoHorarios)
-        await Promise.all([carregarHorariosAdmin(), carregarExpedientes()])
+        await Promise.all([carregarHorariosAdmin(), carregarExpedientes(), carregarPrazoAgenda()])
         if (dataExpediente.value !== data) return
         preencherExpediente(data)
         document.getElementById('config-data-especifica').scrollIntoView({behavior:'smooth', block:'start'})
         inicioExpediente.focus({preventScroll:true})
     }
+
+    const semanasAgenda = document.getElementById('semanas-agenda')
+    const resumoPrazoAgenda = document.getElementById('resumo-prazo-agenda')
+    function exibirPrazo(janela) {
+        semanasAgenda.value = janela.semanas
+        resumoPrazoAgenda.textContent = `Agenda comum aberta até ${janela.ultimaData.split('-').reverse().join('/')}. Datas específicas continuam disponíveis e reservas anteriores são preservadas.`
+    }
+    async function carregarPrazoAgenda() {
+        const resposta = await requisicaoAPI('/configuracao-agenda', {headers:{Authorization:`Bearer ${tokenAdmin}`}})
+        if (!resposta.ok) return
+        exibirPrazo((await resposta.json()).janelaAgendamento)
+    }
+    document.getElementById('form-prazo-agenda').addEventListener('submit', async evento => {
+        evento.preventDefault()
+        const botao = evento.currentTarget.querySelector('button')
+        if (botao.disabled) return
+        botao.disabled = true
+        try {
+            const resposta = await requisicaoAPI('/configuracao-agenda', {method:'PUT',
+                headers:{Authorization:`Bearer ${tokenAdmin}`, 'Content-Type':'application/json'},
+                body:JSON.stringify({semanas:Number(semanasAgenda.value)})})
+            const dados = await resposta.json()
+            if (resposta.ok) exibirPrazo(dados.janelaAgendamento)
+            else alert(dados.message)
+        } catch (erro) {alert('Não foi possível salvar o prazo da agenda.')}
+        finally {botao.disabled = false}
+    })
 
     function abrirPainel(){
         areaLoginAdmin.classList.add('escondido')
@@ -436,6 +463,7 @@ async function requisicaoAPI(url, opcoes = {}) {
         alternarSecao(secaoHorarios)
         carregarHorariosAdmin()
         carregarExpedientes().catch(() => alert('Não foi possível carregar as datas específicas.'))
+        carregarPrazoAgenda().catch(() => alert('Não foi possível carregar o prazo da agenda.'))
     })
 
     async function carregarHorariosAdmin(){
@@ -744,7 +772,7 @@ async function requisicaoAPI(url, opcoes = {}) {
     
     async function carregarTabelaAgendamentos(data){
         try {
-            const respostaHorarios = await requisicaoAPI(`${API_HORARIOS}/disponiveis?data=${data}`)
+            const respostaHorarios = await requisicaoAPI(`${API_HORARIOS}/disponiveis?data=${data}`, {headers:{Authorization:`Bearer ${tokenAdmin}`}})
             const dadosHorarios = await respostaHorarios.json()
     
             const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})

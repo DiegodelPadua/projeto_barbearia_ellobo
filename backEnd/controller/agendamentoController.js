@@ -62,7 +62,7 @@ const criarAgendamento = async function(request, response){
         })
     }
 
-    const disponibilidade = await require('../model/disponibilidade').consultar(data, undefined, {duracao: servico.duracao})
+    const disponibilidade = await require('../model/disponibilidade').consultar(data, undefined, {duracao: servico.duracao, ignorarJanela:request.usuario.tipo === 'admin'})
     if (!disponibilidade.horariosDisponiveis.includes(horario)) {
         return response.status(409).json({message: 'Este horário não está disponível.'})
     }
@@ -90,7 +90,7 @@ const criarAgendamento = async function(request, response){
         dataCadastro: new Date().toLocaleString('pt-BR')
     }
 
-    const resultado = await agendamentoDAO.insertAgendamento(novoAgendamento)
+    const resultado = await agendamentoDAO.insertAgendamento(novoAgendamento, {ignorarJanela:request.usuario.tipo === 'admin'})
 
     if (resultado === 'conflito') return response.status(409).json({message: 'Este horário já possui agendamento.'})
 
@@ -158,12 +158,12 @@ const reagendarAgendamento = async function(request, response){
         })
     }
 
-    const disponibilidade = await require('../model/disponibilidade').consultar(data, id, {duracao: registro.servico?.duracao})
+    const disponibilidade = await require('../model/disponibilidade').consultar(data, id, {duracao: registro.servico?.duracao, ignorarJanela:request.usuario.tipo === 'admin'})
     if (!disponibilidade.horariosDisponiveis.includes(horario)) {
         return response.status(409).json({message: 'Este horário não está disponível.'})
     }
 
-    const resultado = await agendamentoDAO.reagendarAgendamento(id, data, horario)
+    const resultado = await agendamentoDAO.reagendarAgendamento(id, data, horario, {ignorarJanela:request.usuario.tipo === 'admin'})
 
     if (resultado === 'conflito') return response.status(409).json({message: 'Este horário já possui agendamento.'})
 

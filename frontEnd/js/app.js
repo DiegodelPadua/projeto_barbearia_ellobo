@@ -248,35 +248,23 @@ async function carregarDatasDisponiveis(){
     const resposta = await requisicaoAPI(API_HORARIOS)
     const dados = await resposta.json()
 
-    const diasPermitidos = dados.horarios
-        .filter(function(horario){
-            return horario.trabalha === true
-        })
-        .map(function(horario){
-            return horario.diaSemana
-        })
-
+    const selecionada = inputData.value
     inputData.innerHTML = '<option value="">Selecione uma data disponível</option>'
-    const hoje = new Date()
-    const hojeFormatado = hoje.toLocaleDateString('sv-SE')
-    const datasEspecificas = dados.datasEspecificas || []
-    const datas = new Set()
-    const nomes = ['domingo','segunda','terça','quarta','quinta','sexta','sábado']
-    for (let i = 0; i < 60; i++) {
-        const data = new Date(hoje)
-        data.setDate(hoje.getDate() + i)
-        const valor = data.toLocaleDateString('sv-SE')
-        const excecao = datasEspecificas.find(item => item.data === valor)
-        if (excecao ? excecao.trabalha === true : diasPermitidos.includes(nomes[data.getDay()])) datas.add(valor)
-    }
-    // Uma abertura pontual também pode estar além dos próximos 60 dias.
-    datasEspecificas.forEach(item => {if (item.trabalha === true && item.data >= hojeFormatado) datas.add(item.data)})
-    for (const valor of [...datas].sort()) {
+    for (const valor of dados.datasDisponiveis || []) {
         const opcao = document.createElement('option')
         opcao.value = valor
         opcao.textContent = valor.split('-').reverse().join('/')
         inputData.appendChild(opcao)
     }
+    if ([...inputData.options].some(opcao => opcao.value === selecionada)) inputData.value = selecionada
+    const dataReagendamento = inputNovaData.value
+    inputNovaData.innerHTML = '<option value="">Selecione uma data disponível</option>'
+    for (const valor of dados.datasDisponiveis || []) {
+        const opcao = document.createElement('option'); opcao.value = valor; opcao.textContent = valor.split('-').reverse().join('/')
+        inputNovaData.appendChild(opcao)
+    }
+    if ([...inputNovaData.options].some(opcao => opcao.value === dataReagendamento)) inputNovaData.value = dataReagendamento
+
 }
 
 async function atualizarHorariosCliente() {
@@ -288,7 +276,7 @@ async function atualizarHorariosCliente() {
         selectHorario.innerHTML = '<option value="">Escolha o serviço e a data primeiro</option>'
         return
     }
-    if (data < new Date().toLocaleDateString('sv-SE')) {
+    if (data < new Date().toLocaleDateString('sv-SE', {timeZone:'America/Sao_Paulo'})) {
         inputData.value = ''
         selectHorario.innerHTML = '<option value="">Escolha uma data a partir de hoje</option>'
         return
@@ -477,6 +465,7 @@ window.cancelarMeuAgendamento = async function(id){
     }
 }
 window.abrirReagendamento = function(id){
+    carregarDatasDisponiveis()
     inputIdAgendamentoReagendar.value = id
 
     areaReagendar.style.display = 'flex'
@@ -593,5 +582,5 @@ function configurarDataMinima(){
     const hoje = new Date().toLocaleDateString('sv-SE')
 
     inputData.min = hoje
-    inputNovaData.min = hoje
+    if (inputNovaData.tagName === 'INPUT') inputNovaData.min = hoje
 }

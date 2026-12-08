@@ -147,3 +147,6 @@ button.dia-calendario:hover{background:#23211a;border-color:#ad923a}
 .dia-calendario .legenda-data-extra{color:#d4af37;font-size:10px}
 @media(max-width:760px){.form-expediente{grid-template-columns:repeat(2,minmax(0,1fr))}.item-expediente{flex-direction:column;align-items:stretch}.acoes-expediente>*{flex:1}.config-data-especifica{padding:16px}}
 @media(max-width:480px){.form-expediente{grid-template-columns:minmax(0,1fr)}.form-expediente>button{width:100%;min-width:0}.acoes-expediente{flex-wrap:wrap}}
+.form-prazo-agenda{display:grid;grid-template-columns:minmax(0,280px) auto;gap:14px;align-items:end;justify-content:start}
+#resumo-prazo-agenda{margin:16px 0 0;color:#e1cf8c;font-size:14px;line-height:1.6}
+@media(max-width:480px){.form-prazo-agenda{grid-template-columns:minmax(0,1fr)}.form-prazo-agenda button{width:100%}}

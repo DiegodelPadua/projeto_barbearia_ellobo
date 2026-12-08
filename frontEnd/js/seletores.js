@@ -73,7 +73,7 @@
         botoes[alvo].focus()
     })
 
-    const campos = {servico: 'Escolha seu serviço', data: 'Escolha seu dia', horario: 'Escolha seu horário', 'novo-horario': 'Escolha outro horário'}
+    const campos = {servico: 'Escolha seu serviço', data: 'Escolha seu dia', horario: 'Escolha seu horário', 'nova-data': 'Escolha outro dia', 'novo-horario': 'Escolha outro horário'}
     Object.entries(campos).forEach(([id, texto]) => {
         const select = document.getElementById(id)
         if (!select) return

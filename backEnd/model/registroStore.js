@@ -37,6 +37,7 @@ async function criarEstrutura() {
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`)
     await pool.execute("INSERT IGNORE INTO el_lobo_meta (chave, valor) VALUES ('inicializado', 'nao')")
     await pool.execute("INSERT IGNORE INTO el_lobo_meta (chave, valor) VALUES ('agenda-escrita-v1', 'trava')")
+    await pool.execute("INSERT IGNORE INTO el_lobo_meta (chave, valor) VALUES ('janela-semanas', '1')")
 }
 
 async function listar(tipo, conexao = pool) {

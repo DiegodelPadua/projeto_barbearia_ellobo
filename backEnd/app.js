@@ -19,7 +19,7 @@ app.use((request, response, next) => {
     response.setHeader('X-Frame-Options', 'DENY')
     next()
 })
-app.use(['/clientes', '/colaboradores', '/agendamentos', '/bloqueios', '/expedientes'], (request, response, next) => {
+app.use(['/clientes', '/colaboradores', '/agendamentos', '/bloqueios', '/expedientes', '/configuracao-agenda'], (request, response, next) => {
     response.setHeader('Cache-Control', 'no-store')
     next()
 })
@@ -29,6 +29,7 @@ app.use('/servicos', servicoRoutes)
 app.use('/colaboradores', colaboradorRoutes)
 app.use('/horarios', horarioRoutes)
 app.use('/expedientes', require('./routes/expedienteRoutes'))
+app.use('/configuracao-agenda', require('./routes/configuracaoAgendaRoutes'))
 app.use('/bloqueios', bloqueioRoutes)
 app.use('/clientes', clienteRoutes)
 app.use('/agendamentos', agendamentoRoutes)

@@ -3,16 +3,15 @@ const bloqueioDAO = require('../model/bloqueioDAO')
 const agendamentoDAO = require('../model/agendamentoDAO')
 
 const listarHorarios = async function (request, response) {
-    const horarios = await horarioDAO.selectHorarios()
-
-    return response.status(200).json({
-        status: true,
-        quantidade: horarios.length,
-        horarios,
-        datasEspecificas: (await require('../model/registroStore').listar('expedientes'))
-            .filter(item => item.data >= new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Sao_Paulo'}))
-            .map(({data, inicio, fim, intervalo, trabalha}) => ({data, inicio, fim, intervalo, trabalha}))
-    })
+    const janelaModel = require('../model/janelaAgenda')
+    const [horarios, datas, janelaAgendamento] = await Promise.all([
+        horarioDAO.selectHorarios(), require('../model/registroStore').listar('expedientes'), janelaModel.obter()
+    ])
+    const datasEspecificas = datas.filter(item => item.data >= janelaAgendamento.hoje)
+        .map(({data, inicio, fim, intervalo, trabalha}) => ({data, inicio, fim, intervalo, trabalha}))
+    response.setHeader('Cache-Control', 'no-store')
+    return response.json({status:true, quantidade:horarios.length, horarios, datasEspecificas,
+        janelaAgendamento, datasDisponiveis:janelaModel.listarDatas(horarios,datasEspecificas,janelaAgendamento)})
 }
 
 const atualizarHorario = async function (request, response) {
@@ -61,7 +60,9 @@ const atualizarHorario = async function (request, response) {
 }
 
 const listarHorariosDisponiveis = async function (request, response) {
-    const opcoes = {idServico: request.query.idServico}
+    response.setHeader('Cache-Control', 'no-store')
+    response.vary('Authorization')
+    const opcoes = {idServico: request.query.idServico, ignorarJanela:request.usuario?.tipo === 'admin'}
     let ignorarId
     if (request.query.idAgendamento) {
         const registro = await require('../model/registroStore').buscar('agendamentos', request.query.idAgendamento)
