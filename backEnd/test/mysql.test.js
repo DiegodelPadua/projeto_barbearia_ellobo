@@ -215,4 +215,32 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         assert.deepEqual((await req(a, '/agendamentos', 'GET', undefined, admin)).body.agendamentos, antes)
     })
 
+    await t.test('reservas consecutivas respeitam duração, bloqueios e concorrência de horários diferentes', async () => {
+        const curto = (await req(a, '/servicos')).body.servicos[0]
+        const longo = (await req(a, '/servicos', 'POST', {nome: 'Teste 60 minutos', preco: 80, duracao: 60}, admin)).body.servico
+        const medio = (await req(a, '/servicos', 'POST', {nome: 'Teste 35 minutos', preco: 50, duracao: 35}, admin)).body.servico
+        const marcar = (servidor, data, horario, idServico) => req(servidor, '/agendamentos', 'POST', {data, horario, idServico}, token)
+        const primeira = await marcar(a, '2027-01-11', '10:00', longo.id)
+        assert.equal(primeira.code, 201)
+        const disponiveis = await req(a, `/horarios/disponiveis?data=2027-01-11&idServico=${curto.id}`)
+        assert.ok(!disponiveis.body.horariosDisponiveis.includes('10:30'))
+        assert.equal((await marcar(b, '2027-01-11', '10:30', curto.id)).code, 409)
+        assert.equal((await marcar(b, '2027-01-11', '11:00', curto.id)).code, 201)
+        assert.equal((await req(a, `/agendamentos/${primeira.body.agendamento.id}/reagendar`, 'PUT', {data:'2027-01-11', horario:'10:30'}, token)).code, 409)
+        const consultaPropria = `/horarios/disponiveis?data=2027-01-11&idAgendamento=${primeira.body.agendamento.id}`
+        assert.equal((await req(a, consultaPropria)).code, 401)
+        assert.equal((await req(a, consultaPropria, 'GET', undefined, clienteB.token)).code, 404)
+        assert.ok((await req(a, consultaPropria, 'GET', undefined, token)).body.horariosDisponiveis.includes('10:00'))
+        assert.equal((await marcar(a, '2027-01-18', '10:00', medio.id)).code, 201)
+        const encaixes = (await req(a, `/horarios/disponiveis?data=2027-01-18&idServico=${curto.id}`)).body.horariosDisponiveis
+        assert.ok(encaixes.includes('10:35'))
+        assert.equal((await marcar(b, '2027-01-18', '10:35', curto.id)).code, 201)
+        assert.equal((await marcar(a, '2027-01-18', '17:30', longo.id)).code, 409)
+        assert.equal((await req(a, '/bloqueios', 'POST', {data:'2027-01-11', horarioInicio:'12:00', horarioFim:'13:00', diaInteiro:false}, admin)).code, 201)
+        assert.equal((await marcar(a, '2027-01-11', '11:30', longo.id)).code, 409)
+        const concorrentes = await Promise.all([marcar(a, '2027-01-25', '09:00', longo.id), marcar(b, '2027-01-25', '09:30', curto.id)])
+        assert.deepEqual(concorrentes.map(r => r.code).sort(), [201, 409])
+        assert.equal((await req(a, '/servicos', 'POST', {nome:'Inválido', preco:50, duracao:0}, admin)).code, 400)
+    })
+
 })

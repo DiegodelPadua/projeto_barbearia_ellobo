@@ -36,6 +36,7 @@ async function criarEstrutura() {
         valor VARCHAR(255) NOT NULL
     ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4`)
     await pool.execute("INSERT IGNORE INTO el_lobo_meta (chave, valor) VALUES ('inicializado', 'nao')")
+    await pool.execute("INSERT IGNORE INTO el_lobo_meta (chave, valor) VALUES ('agenda-escrita-v1', 'trava')")
 }
 
 async function listar(tipo, conexao = pool) {
@@ -44,13 +45,21 @@ async function listar(tipo, conexao = pool) {
     return linhas.map(linha => decodificar(linha.conteudo))
 }
 
-async function buscar(tipo, id) {
+async function buscar(tipo, id, conexao = pool) {
     conferirTipo(tipo)
-    const [linhas] = await pool.execute('SELECT conteudo FROM el_lobo_registros WHERE tipo = ? AND id = ?', [tipo, id])
+    const [linhas] = await conexao.execute('SELECT conteudo FROM el_lobo_registros WHERE tipo = ? AND id = ?', [tipo, id])
     return linhas[0] ? decodificar(linhas[0].conteudo) : undefined
 }
 
+async function travarAgenda(conexao) {
+    // Serializa validação e gravação entre processos, não só no navegador.
+    await conexao.execute("SELECT valor FROM el_lobo_meta WHERE chave = 'agenda-escrita-v1' FOR UPDATE")
+}
+
 async function inserir(tipo, registro, conexao = pool) {
+    if (conexao === pool && ['servicos', 'bloqueios'].includes(tipo)) {
+        return transacao(async conn => {await travarAgenda(conn); return inserir(tipo, registro, conn)})
+    }
     await conexao.execute(`INSERT INTO el_lobo_registros
         (tipo, id, conteudo, email_cliente, reserva_confirmada) VALUES (?, ?, ?, ?, ?)`, campos(tipo, registro))
     return true
@@ -71,9 +80,10 @@ async function transacao(acao) {
     }
 }
 
-async function atualizar(tipo, id, alteracoes) {
+async function atualizar(tipo, id, alteracoes, conexaoExterna) {
     conferirTipo(tipo)
-    return transacao(async conexao => {
+    const executar = async conexao => {
+        if (['horarios', 'servicos', 'agendamentos', 'bloqueios'].includes(tipo)) await travarAgenda(conexao)
         // A trava evita perder uma atualização concorrente do mesmo registro.
         const [linhas] = await conexao.execute('SELECT conteudo FROM el_lobo_registros WHERE tipo = ? AND id = ? FOR UPDATE', [tipo, id])
         if (!linhas.length) return false
@@ -83,13 +93,17 @@ async function atualizar(tipo, id, alteracoes) {
         await conexao.execute(`UPDATE el_lobo_registros SET conteudo = ?, email_cliente = ?, reserva_confirmada = ?
             WHERE tipo = ? AND id = ?`, [conteudo, email, reserva, tipo, id])
         return true
-    })
+    }
+    return conexaoExterna ? executar(conexaoExterna) : transacao(executar)
 }
 
 async function remover(tipo, id) {
     conferirTipo(tipo)
-    const [resultado] = await pool.execute('DELETE FROM el_lobo_registros WHERE tipo = ? AND id = ?', [tipo, id])
-    return resultado.affectedRows > 0
+    return transacao(async conexao => {
+        if (['horarios', 'servicos', 'agendamentos', 'bloqueios'].includes(tipo)) await travarAgenda(conexao)
+        const [resultado] = await conexao.execute('DELETE FROM el_lobo_registros WHERE tipo = ? AND id = ?', [tipo, id])
+        return resultado.affectedRows > 0
+    })
 }
 
 async function inicializar() {
@@ -114,4 +128,4 @@ async function inicializar() {
     })
 }
 
-module.exports = {listar, buscar, inserir, atualizar, remover, transacao, criarEstrutura, inicializar, tipos, pool}
+module.exports = {listar, buscar, inserir, atualizar, remover, transacao, travarAgenda, criarEstrutura, inicializar, tipos, pool}

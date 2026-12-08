@@ -62,7 +62,7 @@ const criarAgendamento = async function(request, response){
         })
     }
 
-    const disponibilidade = await require('../model/disponibilidade').consultar(data)
+    const disponibilidade = await require('../model/disponibilidade').consultar(data, undefined, {duracao: servico.duracao})
     if (!disponibilidade.horariosDisponiveis.includes(horario)) {
         return response.status(409).json({message: 'Este horário não está disponível.'})
     }
@@ -158,7 +158,7 @@ const reagendarAgendamento = async function(request, response){
         })
     }
 
-    const disponibilidade = await require('../model/disponibilidade').consultar(data, id)
+    const disponibilidade = await require('../model/disponibilidade').consultar(data, id, {duracao: registro.servico?.duracao})
     if (!disponibilidade.horariosDisponiveis.includes(horario)) {
         return response.status(409).json({message: 'Este horário não está disponível.'})
     }

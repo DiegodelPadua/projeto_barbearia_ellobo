@@ -12,6 +12,12 @@ async function gravar(acao) {
 module.exports = {
     selectAgendamentos: () => store.listar('agendamentos'),
     insertAgendamento: registro => gravar(() => store.transacao(async conexao => {
+        await store.travarAgenda(conexao)
+        const servico = await store.buscar('servicos', registro.servico.id, conexao)
+        if (!servico || !require('./disponibilidade').duracaoValida(servico.duracao)) return 'conflito'
+        const livre = await require('./disponibilidade').consultar(registro.data, undefined, {duracao: servico.duracao, conexao})
+        if (!livre.horariosDisponiveis.includes(registro.horario)) return 'conflito'
+        registro.servico = {id: servico.id, nome: servico.nome, preco: servico.preco, duracao: Number(servico.duracao)}
         await store.inserir('agendamentos', registro, conexao)
         await require('../services/avisosEmail').enfileirar(conexao, registro)
         return true
@@ -25,7 +31,13 @@ module.exports = {
         return typeof linhas[0].conteudo === 'string' ? JSON.parse(linhas[0].conteudo) : linhas[0].conteudo
     },
     cancelarAgendamento: id => store.atualizar('agendamentos', id, {statusAgendamento: 'cancelado'}),
-    reagendarAgendamento: (id, data, horario) => gravar(() => store.atualizar('agendamentos', id,
-        {data, horario, statusAgendamento: 'confirmado'})),
+    reagendarAgendamento: (id, data, horario) => gravar(() => store.transacao(async conexao => {
+        await store.travarAgenda(conexao)
+        const registro = await store.buscar('agendamentos', id, conexao)
+        if (!registro) return false
+        const livre = await require('./disponibilidade').consultar(data, id, {duracao: registro.servico?.duracao, conexao})
+        if (!livre.horariosDisponiveis.includes(horario)) return 'conflito'
+        return store.atualizar('agendamentos', id, {data, horario, statusAgendamento: 'confirmado'}, conexao)
+    })),
     deletarAgendamento: id => store.remover('agendamentos', id)
 }

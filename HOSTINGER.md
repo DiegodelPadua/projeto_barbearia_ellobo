@@ -155,3 +155,15 @@ Os campos de serviço, data e horário usam uma janela de escolhas no estilo do 
 Corte Masculino tem destaque de especialidade; Corte Simples foi acrescentado aos cards de apresentação. A primeira inicialização desta versão renomeia somente serviços do catálogo com nome Pezinho para Acabamento, mantendo IDs, preço, duração e todos os registros históricos de agendamento. Uma chave em el_lobo_meta torna essa mudança pontual, sem reescrever o catálogo a cada deploy. Não é necessário alterar variáveis de ambiente.
 
 Os agendamentos confirmados mantêm indicador verde com "Tá marcado!". As ações são "Bora remarcar?" e "Vai Ramelar?", acompanhadas de descrições explícitas de reagendamento e cancelamento e mantendo a confirmação antes de cancelar. Cancelados aparecem em estado neutro, sem botões de alteração.
+
+## Mais de um serviço na mesma visita
+
+Após cada reserva confirmada, o cliente vê "Bora fechar o visual?" com "Bora, mais um!" e "Hoje é só!". A primeira opção mantém a data, pede outro serviço e sugere o primeiro horário disponível depois do fim do atendimento anterior. A sugestão não é uma reserva: o cliente precisa confirmar novamente. Ao terminar ou fechar a janela, as reservas já feitas continuam confirmadas. Sem encaixe no dia original, é possível escolher outra data sem perder o que já foi marcado.
+
+Cada serviço permanece em uma reserva independente, com confirmação por email, cancelamento e reagendamento próprios conforme os recursos já configurados. Nenhuma nova variável de ambiente é necessária.
+
+A disponibilidade passa a considerar a duração completa do serviço, interseções com bloqueios e o fim do expediente. Além da grade normal, oferece o término exato de reservas existentes como possibilidade de encaixe (por exemplo, 10h35 após um corte de 35 minutos às 10h). Reservas históricas sem duração válida usam o intervalo de trabalho como referência; nenhum registro antigo é apagado ou reescrito.
+
+Consultas públicas podem enviar idServico para obter horários compatíveis com aquele serviço. A consulta de reagendamento usa idAgendamento, exige autenticação e confere o proprietário antes de ignorar a própria reserva no cálculo. O servidor repete a validação dentro da transação que grava a reserva, sob trava compartilhada entre instâncias, evitando sobreposições inclusive quando duas pessoas escolhem horários iniciais diferentes.
+
+Conferir as durações dos serviços no painel antes de disponibilizar novos horários aos clientes. Durações novas/alteradas precisam ser minutos inteiros entre 1 e 1440. A nova trava usa somente uma chave adicional em el_lobo_meta; não exige criar banco ou configurar credenciais novamente.

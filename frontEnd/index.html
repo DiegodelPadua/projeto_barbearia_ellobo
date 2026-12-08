@@ -137,6 +137,7 @@
             <h2>
                 Agendar Horário
             </h2>
+            <p id="aviso-proximo-servico" class="aviso-proximo-servico" role="status" aria-live="polite" hidden></p>
 
             <label for="servico">Seu estilo</label>
             <select id="servico" required>
@@ -378,6 +379,17 @@
             Acesso do colaborador
         </a>
     </footer>
+
+    <dialog id="convite-outro-servico" class="convite-servico" aria-labelledby="titulo-outro-servico" aria-describedby="texto-outro-servico">
+        <span class="selo-reserva">✓ Tá marcado!</span>
+        <h2 id="titulo-outro-servico">Bora fechar o visual? 💈</h2>
+        <p id="texto-outro-servico">Seu horário tá garantido! Vai querer uma barba ou mais algum cuidado?</p>
+        <p id="resumo-reserva-confirmada" class="resumo-reserva-confirmada"></p>
+        <div class="acoes-convite">
+            <button type="button" id="adicionar-outro-servico">Bora, mais um!</button>
+            <button type="button" id="finalizar-reservas" class="finalizar-reservas">Hoje é só!</button>
+        </div>
+    </dialog>
 
     <script src="./js/seguranca.js"></script>
     <script src="./js/seletores.js"></script>

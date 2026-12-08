@@ -36,6 +36,46 @@ const API_AGENDAMENTOS = '/agendamentos'
 
 let clienteLogado = JSON.parse(localStorage.getItem('clienteLogado'))
 let tokenCliente = localStorage.getItem('tokenCliente')
+let proximoServico = null
+let ultimaReservaConfirmada = null
+let consultaHorariosAtual = 0
+let confirmandoReserva = false
+const conviteOutroServico = document.getElementById('convite-outro-servico')
+const avisoProximoServico = document.getElementById('aviso-proximo-servico')
+const minutosHorario = valor => Number(valor.slice(0, 2)) * 60 + Number(valor.slice(3))
+
+function mostrarProximoServico(texto) {
+    avisoProximoServico.textContent = texto
+    avisoProximoServico.hidden = !texto
+}
+function oferecerOutroServico(reserva) {
+    ultimaReservaConfirmada = reserva
+    if (!reserva) return
+    document.getElementById('resumo-reserva-confirmada').textContent =
+        `${reserva.servico.nome} · ${reserva.data.split('-').reverse().join('/')} às ${reserva.horario}`
+    if (typeof conviteOutroServico.showModal === 'function') conviteOutroServico.showModal()
+    else if (confirm('Bora fechar o visual? Seu horário tá garantido! Quer marcar outro serviço?')) prepararOutroServico()
+}
+function prepararOutroServico() {
+    const reserva = ultimaReservaConfirmada
+    if (!reserva) return
+    if (conviteOutroServico.open) conviteOutroServico.close()
+    const termino = minutosHorario(reserva.horario) + Number(reserva.servico.duracao)
+    proximoServico = {data: reserva.data, termino}
+    selectServico.value = ''
+    selectServico.dispatchEvent(new Event('change'))
+    inputData.value = [...inputData.options].some(opcao => opcao.value === reserva.data) ? reserva.data : ''
+    selectHorario.innerHTML = '<option value="">Escolha o próximo serviço</option>'
+    mostrarProximoServico('Bora escolher mais um cuidado! Mantivemos o dia e vamos sugerir um horário depois do primeiro serviço. Se não encaixar, você pode escolher outra data.')
+    formularioContainer.scrollIntoView({behavior: 'smooth', block: 'start'})
+    document.getElementById('escolher-servico')?.focus({preventScroll: true})
+}
+document.getElementById('adicionar-outro-servico').addEventListener('click', prepararOutroServico)
+document.getElementById('finalizar-reservas').addEventListener('click', () => {
+    conviteOutroServico.close()
+    areaMeusAgendamentos.scrollIntoView({behavior: 'smooth', block: 'start'})
+})
+
 
 async function requisicaoAPI(url, opcoes = {}) {
     const resposta = await fetch(url, opcoes)
@@ -248,79 +288,96 @@ async function carregarDatasDisponiveis(){
     }
 }
 
-inputData.addEventListener('change', async function () {
-    const dataSelecionada = inputData.value
-    const hoje = new Date().toLocaleDateString('sv-SE')
-
-    if(dataSelecionada < hoje){
-        alert('Não é possível agendar em datas anteriores ao dia atual.')
+async function atualizarHorariosCliente() {
+    const consulta = ++consultaHorariosAtual
+    const data = inputData.value
+    const idServico = selectServico.value
+    if (!data || !idServico) {
+        selectHorario.disabled = false
+        selectHorario.innerHTML = '<option value="">Escolha o serviço e a data primeiro</option>'
+        return
+    }
+    if (data < new Date().toLocaleDateString('sv-SE')) {
         inputData.value = ''
-        selectHorario.innerHTML = '<option value="">Escolha uma data primeiro</option>'
+        selectHorario.innerHTML = '<option value="">Escolha uma data a partir de hoje</option>'
         return
     }
-
-    if (!dataSelecionada) {
-        return
+    selectHorario.disabled = true
+    selectHorario.innerHTML = '<option value="">Buscando horários…</option>'
+    try {
+        const resposta = await requisicaoAPI(`${API_HORARIOS}/disponiveis?${new URLSearchParams({data, idServico})}`)
+        if (!resposta.ok) throw new Error('Não foi possível consultar horários.')
+        const dados = await resposta.json()
+        if (consulta !== consultaHorariosAtual) return
+        const horarios = dados.horariosDisponiveis.filter(horario => !proximoServico || data !== proximoServico.data || minutosHorario(horario) >= proximoServico.termino)
+        selectHorario.innerHTML = '<option value="">Selecione um horário</option>'
+        if (!horarios.length) {
+            selectHorario.innerHTML = '<option value="">Nenhum horário disponível</option>'
+            if (proximoServico) mostrarProximoServico('Não rolou encaixe nesse dia. Escolha outra data — seu primeiro horário continua garantido!')
+            return
+        }
+        horarios.forEach(horario => {
+            const opcao = document.createElement('option')
+            opcao.value = horario
+            opcao.textContent = horario
+            selectHorario.appendChild(opcao)
+        })
+        if (proximoServico) {
+            selectHorario.value = horarios[0]
+            mostrarProximoServico(`Sugestão: ${horarios[0]} em ${data.split('-').reverse().join('/')}. Confira o serviço e confirme só se quiser — a primeira reserva já está garantida.`)
+        }
+        selectHorario.dispatchEvent(new Event('change'))
+    } catch (erro) {
+        if (consulta !== consultaHorariosAtual) return
+        selectHorario.innerHTML = '<option value="">Não foi possível buscar. Tente novamente.</option>'
+    } finally {
+        if (consulta === consultaHorariosAtual) selectHorario.disabled = false
     }
-
-    const resposta = await requisicaoAPI(`${API_HORARIOS}/disponiveis?data=${dataSelecionada}`)
-    const dados = await resposta.json()
-
-    selectHorario.innerHTML = ''
-
-    if (dados.horariosDisponiveis.length === 0) {
-        selectHorario.innerHTML = '<option value="">Nenhum horário disponível</option>'
-        return
-    }
-
-    selectHorario.innerHTML = '<option value="">Selecione um horário</option>'
-
-    dados.horariosDisponiveis.forEach(function (horario) {
-        const option = document.createElement('option')
-
-        option.value = horario
-        option.textContent = horario
-
-        selectHorario.appendChild(option)
-    })
-})
+}
+inputData.addEventListener('change', atualizarHorariosCliente)
+selectServico.addEventListener('change', atualizarHorariosCliente)
 
 formAgendamento.addEventListener('submit', async function (event) {
     event.preventDefault()
-
-    const agendamento = {
-        idCliente: clienteLogado.id,
-        idServico: Number(selectServico.value),
-        data: inputData.value,
-        horario: selectHorario.value
-    }
-
+    if (confirmandoReserva) return
+    const agendamento = {idCliente: clienteLogado.id, idServico: Number(selectServico.value), data: inputData.value, horario: selectHorario.value}
     if (!agendamento.idServico || !agendamento.data || !agendamento.horario) {
         alert('Preencha serviço, data e horário.')
         return
     }
-
-    const resposta = await requisicaoAPI(API_AGENDAMENTOS, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${tokenCliente}`
-        },
-        body: JSON.stringify(agendamento)
-    })
-
-    const dados = await resposta.json()
-
-    if (resposta.ok) {
-        alert('Agendamento confirmado com sucesso 💈')
-
+    const botao = formAgendamento.querySelector('button[type="submit"]')
+    const textoBotao = botao.textContent
+    confirmandoReserva = true
+    formAgendamento.inert = true
+    formAgendamento.setAttribute('aria-busy', 'true')
+    botao.disabled = true
+    botao.textContent = 'Confirmando…'
+    try {
+        const resposta = await requisicaoAPI(API_AGENDAMENTOS, {method: 'POST',
+            headers: {'Content-Type': 'application/json', Authorization: `Bearer ${tokenCliente}`}, body: JSON.stringify(agendamento)})
+        const dados = await resposta.json()
+        if (!resposta.ok) {
+            alert(dados.message)
+            await atualizarHorariosCliente()
+            return
+        }
+        // Cada confirmação é independente: nenhuma reserva extra é criada sem novo envio.
+        proximoServico = null
+        mostrarProximoServico('')
+        ++consultaHorariosAtual
         formAgendamento.reset()
+        selectHorario.disabled = false
         selectHorario.innerHTML = '<option value="">Escolha uma data primeiro</option>'
-    
-        carregarMeusAgendamentos()
-    
-    } else {
-        alert(dados.message)
+        await carregarMeusAgendamentos()
+        oferecerOutroServico(dados.agendamento)
+    } catch (erro) {
+        alert('Não deu para confirmar agora. Confira Meus Agendamentos antes de tentar novamente.')
+    } finally {
+        confirmandoReserva = false
+        formAgendamento.inert = false
+        formAgendamento.removeAttribute('aria-busy')
+        botao.disabled = false
+        botao.textContent = textoBotao
     }
 })
 
@@ -459,7 +516,7 @@ inputNovaData.addEventListener('change', async function(){
         return
     }
 
-    const resposta = await requisicaoAPI(`${API_HORARIOS}/disponiveis?data=${dataSelecionada}`)
+    const resposta = await requisicaoAPI(`${API_HORARIOS}/disponiveis?${new URLSearchParams({data: dataSelecionada, idAgendamento: inputIdAgendamentoReagendar.value})}`, {headers: {Authorization: `Bearer ${tokenCliente}`}})
     const dados = await resposta.json()
 
     selectNovoHorario.innerHTML = ''

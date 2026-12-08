@@ -12,6 +12,10 @@ const listarServicos = async function (request, response) {
 
 const criarServico = async function (request, response) {
     const { nome, preco, duracao } = request.body
+    if (duracao !== undefined && (!['number', 'string'].includes(typeof duracao) || !require('../model/disponibilidade').duracaoValida(duracao))) {
+        return response.status(400).json({message: 'A duração deve ser um número inteiro de minutos entre 1 e 1440.'})
+    }
+
 
     if (!nome || !preco || !duracao) {
         return response.status(400).json({
@@ -48,6 +52,10 @@ const criarServico = async function (request, response) {
 const atualizarServico = async function (request, response) {
     const id = request.params.id
     const { nome, preco, duracao } = request.body
+    if (duracao !== undefined && (!['number', 'string'].includes(typeof duracao) || !require('../model/disponibilidade').duracaoValida(duracao))) {
+        return response.status(400).json({message: 'A duração deve ser um número inteiro de minutos entre 1 e 1440.'})
+    }
+
 
     if (!nome && !preco && !duracao) {
         return response.status(400).json({

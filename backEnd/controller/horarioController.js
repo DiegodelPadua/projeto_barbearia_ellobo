@@ -58,7 +58,18 @@ const atualizarHorario = async function (request, response) {
 }
 
 const listarHorariosDisponiveis = async function (request, response) {
-    return response.status(200).json(await require('../model/disponibilidade').consultar(request.query.data))
+    const opcoes = {idServico: request.query.idServico}
+    let ignorarId
+    if (request.query.idAgendamento) {
+        const registro = await require('../model/registroStore').buscar('agendamentos', request.query.idAgendamento)
+        if (!registro || (request.usuario.tipo !== 'admin' && String(registro.cliente.id) !== String(request.usuario.id))) {
+            return response.status(404).json({message: 'Agendamento não encontrado.'})
+        }
+        ignorarId = registro.id
+        opcoes.idServico = undefined
+        opcoes.duracao = registro.servico?.duracao
+    }
+    return response.status(200).json(await require('../model/disponibilidade').consultar(request.query.data, ignorarId, opcoes))
 }
 
 module.exports = require('../middlewares/assincrono')({

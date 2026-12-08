@@ -9,6 +9,7 @@ router.get('/', horarioController.listarHorarios)
 
 router.get(
     '/disponiveis',
+    (request, response, next) => request.query.idAgendamento ? autenticacao.validarToken(request, response, next) : next(),
     horarioController.listarHorariosDisponiveis
 )
 
