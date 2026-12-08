@@ -75,6 +75,7 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
     await t.test('todas as rotas administrativas recusam visitantes e clientes', async () => {
         const rotas = [
             ['GET', '/clientes'], ['GET', '/colaboradores'], ['GET', '/bloqueios'],
+            ['GET', '/expedientes'], ['PUT', '/expedientes/2027-02-07'], ['DELETE', '/expedientes/2027-02-07'],
             ['POST', '/servicos'], ['PUT', '/servicos/1'], ['DELETE', '/servicos/1'],
             ['PUT', '/horarios/1'], ['POST', '/bloqueios'], ['DELETE', '/bloqueios/1'],
             ['PUT', '/agendamentos/1/remover-admin'], ['DELETE', '/agendamentos/1/remover-admin']
@@ -241,6 +242,41 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         const concorrentes = await Promise.all([marcar(a, '2027-01-25', '09:00', longo.id), marcar(b, '2027-01-25', '09:30', curto.id)])
         assert.deepEqual(concorrentes.map(r => r.code).sort(), [201, 409])
         assert.equal((await req(a, '/servicos', 'POST', {nome:'Inválido', preco:50, duracao:0}, admin)).code, 400)
+    })
+
+    await t.test('data específica abre domingo, protege reservas e persiste sem mudar regra semanal', async () => {
+        const data = '2027-02-07'
+        const servico = (await req(a, '/servicos')).body.servicos.find(item => Number(item.duracao) === 30)
+        const url = `/horarios/disponiveis?data=${data}&idServico=${servico.id}`
+        const domingo = (await req(a, '/horarios')).body.horarios.find(item => item.diaSemana === 'domingo')
+        assert.equal((await req(a, `/horarios/${domingo.id}`, 'PUT', {trabalha:false, inicio:null, fim:null}, admin)).code, 200)
+        assert.deepEqual((await req(a, url)).body.horariosDisponiveis, [])
+        assert.equal((await req(a, `/expedientes/${data}`, 'PUT', {inicio:'09:00',fim:'13:00',intervalo:30}, admin)).code, 200)
+        const publico = (await req(a, '/horarios')).body
+        assert.ok(publico.datasEspecificas.some(item => item.data === data && item.inicio === '09:00'))
+        assert.equal(publico.horarios.find(item => item.id === domingo.id).trabalha, false)
+        assert.ok((await req(a, url)).body.horariosDisponiveis.includes('10:00'))
+        assert.deepEqual((await req(a, `/horarios/disponiveis?data=2027-02-14&idServico=${servico.id}`)).body.horariosDisponiveis, [])
+        const reserva = await req(a, '/agendamentos', 'POST', {data,horario:'10:00',idServico:servico.id}, token)
+        assert.equal(reserva.code,201)
+        assert.equal((await req(a, `/expedientes/${data}`, 'PUT', {inicio:'11:00',fim:'13:00',intervalo:30}, admin)).code,409)
+        assert.equal((await req(a, `/expedientes/${data}`, 'DELETE', undefined, admin)).code,409)
+        assert.equal((await req(a, `/agendamentos/${reserva.body.agendamento.id}/cancelar`, 'PUT', undefined, token)).code,200)
+        assert.equal((await req(a, `/expedientes/${data}`, 'DELETE', undefined, admin)).code,200)
+        assert.deepEqual((await req(a, url)).body.horariosDisponiveis,[])
+        const alteracoes = await Promise.all([a,b].map(servidor => req(servidor, `/expedientes/${data}`, 'PUT', {inicio:'09:00',fim:'13:00',intervalo:30}, admin)))
+        assert.ok(alteracoes.every(item => item.code === 200))
+        assert.equal((await req(a, '/expedientes', 'GET', undefined, admin)).body.datasEspecificas.filter(item => item.data === data).length,1)
+        assert.equal((await req(a, '/bloqueios', 'POST', {data,horarioInicio:'10:00',horarioFim:'11:00',diaInteiro:false}, admin)).code,201)
+        assert.ok(!(await req(a,url)).body.horariosDisponiveis.includes('10:00'))
+        assert.ok((await req(a,url)).body.horariosDisponiveis.includes('11:00'))
+        assert.equal((await req(a, '/expedientes/2027-02-30', 'PUT', {inicio:'09:00',fim:'13:00',intervalo:30}, admin)).code,400)
+        assert.equal((await req(a, '/expedientes/2020-01-01', 'PUT', {inicio:'09:00',fim:'13:00',intervalo:30}, admin)).code,400)
+        assert.equal((await req(a, `/expedientes/${data}`, 'PUT', {inicio:'13:00',fim:'09:00',intervalo:30}, admin)).code,400)
+        const saiu = new Promise(resolve => a.processo.once('exit', resolve)); a.processo.kill(); await saiu
+        a = await iniciar()
+        assert.ok((await req(a,url)).body.horariosDisponiveis.includes('11:00'))
+        assert.equal((await req(a,'/horarios')).body.horarios.find(item => item.id === domingo.id).trabalha,false)
     })
 
 })

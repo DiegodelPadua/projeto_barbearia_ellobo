@@ -167,3 +167,15 @@ A disponibilidade passa a considerar a duração completa do serviço, interseç
 Consultas públicas podem enviar idServico para obter horários compatíveis com aquele serviço. A consulta de reagendamento usa idAgendamento, exige autenticação e confere o proprietário antes de ignorar a própria reserva no cálculo. O servidor repete a validação dentro da transação que grava a reserva, sob trava compartilhada entre instâncias, evitando sobreposições inclusive quando duas pessoas escolhem horários iniciais diferentes.
 
 Conferir as durações dos serviços no painel antes de disponibilizar novos horários aos clientes. Durações novas/alteradas precisam ser minutos inteiros entre 1 e 1440. A nova trava usa somente uma chave adicional em el_lobo_meta; não exige criar banco ou configurar credenciais novamente.
+
+## Trabalhar em uma data específica
+
+Em Horários → Trabalhar numa data, escolher data, início, fim e intervalo e clicar em Liberar esta data. A configuração vale só naquele dia e substitui o expediente semanal daquela data; não muda a regra das outras semanas. Bloqueios continuam tendo prioridade. A lista permite editar a abertura ou Voltar ao padrão, com confirmação.
+
+Na Agenda do Mês, selecionar o mês e clicar em um dia livre a partir de hoje abre a configuração com a data preenchida. Dias com reservas mantêm o atalho para os agendamentos. Datas abertas pontualmente ganham o indicador Atendimento extra. Para ajustar uma data que já tem reservas, usar diretamente o formulário em Horários.
+
+Datas específicas são armazenadas no MySQL, no tipo expedientes da tabela já existente. Nenhuma nova variável ou tabela é necessária. A API /expedientes (GET, PUT /:data e DELETE /:data) é exclusiva de administradores e usa a mesma trava transacional da agenda. O servidor impede reduzir/remover um expediente quando isso deixaria reservas confirmadas fora do horário de atendimento. Nenhum agendamento é cancelado automaticamente.
+
+A consulta pública /horarios inclui datasEspecificas futuras, sem campos privados. O cliente vê as aberturas na escolha de datas, inclusive quando estiverem além dos 60 dias da grade semanal. A disponibilidade, a criação e o reagendamento consideram primeiro o expediente específico da data, depois o padrão semanal, respeitando durações e bloqueios.
+
+Durante a verificação geral, o processamento da fila de email recebeu retry limitado de transações rejeitadas por deadlock na etapa de reserva do trabalho, antes de qualquer envio SMTP. O retry faz rollback e libera a conexão antes de tentar novamente, sem repetir uma mensagem já enviada.

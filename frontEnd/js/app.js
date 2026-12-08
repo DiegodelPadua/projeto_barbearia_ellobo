@@ -257,34 +257,25 @@ async function carregarDatasDisponiveis(){
         })
 
     inputData.innerHTML = '<option value="">Selecione uma data disponível</option>'
-
     const hoje = new Date()
-
-    for(let i = 0; i < 60; i++){
+    const hojeFormatado = hoje.toLocaleDateString('sv-SE')
+    const datasEspecificas = dados.datasEspecificas || []
+    const datas = new Set()
+    const nomes = ['domingo','segunda','terça','quarta','quinta','sexta','sábado']
+    for (let i = 0; i < 60; i++) {
         const data = new Date(hoje)
         data.setDate(hoje.getDate() + i)
-
-        const diasSemana = [
-            'domingo',
-            'segunda',
-            'terça',
-            'quarta',
-            'quinta',
-            'sexta',
-            'sábado'
-        ]
-
-        const nomeDia = diasSemana[data.getDay()]
-
-        if(diasPermitidos.includes(nomeDia)){
-            const dataFormatada = data.toLocaleDateString('sv-SE')
-
-            const option = document.createElement('option')
-            option.value = dataFormatada
-            option.textContent = data.toLocaleDateString('pt-BR')
-
-            inputData.appendChild(option)
-        }
+        const valor = data.toLocaleDateString('sv-SE')
+        const excecao = datasEspecificas.find(item => item.data === valor)
+        if (excecao ? excecao.trabalha === true : diasPermitidos.includes(nomes[data.getDay()])) datas.add(valor)
+    }
+    // Uma abertura pontual também pode estar além dos próximos 60 dias.
+    datasEspecificas.forEach(item => {if (item.trabalha === true && item.data >= hojeFormatado) datas.add(item.data)})
+    for (const valor of [...datas].sort()) {
+        const opcao = document.createElement('option')
+        opcao.value = valor
+        opcao.textContent = valor.split('-').reverse().join('/')
+        inputData.appendChild(opcao)
     }
 }
 

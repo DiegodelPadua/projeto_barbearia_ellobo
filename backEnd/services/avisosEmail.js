@@ -52,11 +52,12 @@ async function enfileirar(conexao, agendamento) {
     }
 }
 
-async function processarUm(transporte) {
+async function processarUm(transporte, repeticaoTrava = 0) {
     const config = configuracao()
     if (!config) return false
     const conexao = await pool.getConnection()
     let item
+    let repetirTrava = false
     const trava = crypto.randomUUID()
     try {
         await conexao.beginTransaction()
@@ -72,8 +73,11 @@ async function processarUm(transporte) {
         await conexao.commit()
     } catch (erro) {
         await conexao.rollback()
-        throw erro
+        // O retry ocorre só antes do SMTP, após rollback: não repete um envio já realizado.
+        if (erro.code === 'ER_LOCK_DEADLOCK' && repeticaoTrava < 2) repetirTrava = true
+        else throw erro
     } finally {conexao.release()}
+    if (repetirTrava) return processarUm(transporte, repeticaoTrava + 1)
     if (!item) return false
     try {
         const info = await transporte.sendMail({

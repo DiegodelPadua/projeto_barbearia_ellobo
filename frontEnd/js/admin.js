@@ -168,6 +168,100 @@ async function requisicaoAPI(url, opcoes = {}) {
         return confirm([titulo, detalhes, aviso, 'Esta ação não pode ser desfeita.'].filter(Boolean).join('\n\n'))
     }
 
+    const formExpediente = document.getElementById('form-expediente')
+    const dataExpediente = document.getElementById('expediente-data')
+    const inicioExpediente = document.getElementById('expediente-inicio')
+    const fimExpediente = document.getElementById('expediente-fim')
+    const intervaloExpediente = document.getElementById('expediente-intervalo')
+    const listaExpedientes = document.getElementById('lista-expedientes')
+    const mensagemExpediente = document.getElementById('mensagem-expediente')
+    const mesAgenda = document.getElementById('mes-agenda')
+    const API_EXPEDIENTES = '/expedientes'
+    let horariosPadrao = []
+    let expedientesCarregados = []
+    dataExpediente.min = new Date().toLocaleDateString('sv-SE', {timeZone:'America/Sao_Paulo'})
+    mesAgenda.value = new Date().toLocaleDateString('sv-SE').slice(0, 7)
+    mesAgenda.addEventListener('change', () => {if (/^\d{4}-\d{2}$/.test(mesAgenda.value)) carregarAgendaMes()})
+
+    function preencherExpediente(data) {
+        const nomes = ['domingo','segunda','terça','quarta','quinta','sexta','sábado']
+        const dia = nomes[new Date(`${data}T12:00:00Z`).getUTCDay()]
+        const base = expedientesCarregados.find(item => item.data === data) || horariosPadrao.find(item => item.diaSemana === dia)
+        inicioExpediente.value = base?.inicio || '09:00'
+        fimExpediente.value = base?.fim || '18:00'
+        intervaloExpediente.value = base?.intervalo || 30
+        mensagemExpediente.textContent = ''
+    }
+    dataExpediente.addEventListener('change', () => {if(dataExpediente.value) preencherExpediente(dataExpediente.value)})
+
+    async function carregarExpedientes() {
+        const resposta = await requisicaoAPI(API_EXPEDIENTES, {headers:{Authorization:`Bearer ${tokenAdmin}`}})
+        if (!resposta.ok) return
+        const dados = await resposta.json()
+        expedientesCarregados = dados.datasEspecificas
+        listaExpedientes.replaceChildren()
+        const futuras = expedientesCarregados.filter(item => item.data >= dataExpediente.min)
+        if (!futuras.length) {
+            const vazio = document.createElement('p')
+            vazio.className = 'descricao-expediente'
+            vazio.textContent = 'Nenhuma data extra cadastrada. Sua semana padrão continua valendo.'
+            listaExpedientes.appendChild(vazio)
+        }
+        futuras.forEach(item => {
+            const card = document.createElement('div')
+            card.className = 'item-expediente'
+            const info = document.createElement('div')
+            const titulo = document.createElement('strong')
+            titulo.textContent = item.data.split('-').reverse().join('/')
+            const horario = document.createElement('p')
+            horario.textContent = `${item.inicio} às ${item.fim} · intervalos de ${item.intervalo} min`
+            info.append(titulo, horario)
+            const acoes = document.createElement('div')
+            acoes.className = 'acoes-expediente'
+            const editar = document.createElement('button')
+            editar.type = 'button'; editar.textContent = 'Editar'
+            editar.addEventListener('click', () => {dataExpediente.value = item.data; preencherExpediente(item.data); formExpediente.scrollIntoView({behavior:'smooth', block:'center'})})
+            const remover = document.createElement('button')
+            remover.type = 'button'; remover.className = 'btn-deletar'; remover.textContent = 'Voltar ao padrão'
+            remover.addEventListener('click', async () => {
+                if (!confirm(`Voltar à semana padrão em ${item.data.split('-').reverse().join('/')}? A abertura específica será removida. Nenhum agendamento será cancelado.`)) return
+                try {
+                    const resposta = await requisicaoAPI(`${API_EXPEDIENTES}/${item.data}`, {method:'DELETE', headers:{Authorization:`Bearer ${tokenAdmin}`}})
+                    const dados = await resposta.json()
+                    mensagemExpediente.textContent = dados.message
+                    if (resposta.ok) await carregarExpedientes()
+                    else alert(dados.message)
+                } catch (erro) {alert('Não foi possível remover a data. Tente novamente.')}
+            })
+            acoes.append(editar, remover); card.append(info, acoes); listaExpedientes.appendChild(card)
+        })
+    }
+    formExpediente.addEventListener('submit', async evento => {
+        evento.preventDefault()
+        const botao = formExpediente.querySelector('button[type="submit"]')
+        if (botao.disabled) return
+        botao.disabled = true
+        try {
+            const resposta = await requisicaoAPI(`${API_EXPEDIENTES}/${dataExpediente.value}`, {method:'PUT',
+                headers:{Authorization:`Bearer ${tokenAdmin}`, 'Content-Type':'application/json'},
+                body:JSON.stringify({inicio:inicioExpediente.value, fim:fimExpediente.value, intervalo:Number(intervaloExpediente.value)})})
+            const dados = await resposta.json()
+            mensagemExpediente.textContent = dados.message
+            if (resposta.ok) await carregarExpedientes()
+            else alert(dados.message)
+        } catch (erro) {alert('Não foi possível salvar a data. Tente novamente.')}
+        finally {botao.disabled = false}
+    })
+    async function abrirExpediente(data) {
+        dataExpediente.value = data
+        if (secaoHorarios.classList.contains('escondido')) alternarSecao(secaoHorarios)
+        await Promise.all([carregarHorariosAdmin(), carregarExpedientes()])
+        if (dataExpediente.value !== data) return
+        preencherExpediente(data)
+        document.getElementById('config-data-especifica').scrollIntoView({behavior:'smooth', block:'start'})
+        inicioExpediente.focus({preventScroll:true})
+    }
+
     function abrirPainel(){
         areaLoginAdmin.classList.add('escondido')
         painelAdmin.classList.remove('escondido')
@@ -341,6 +435,7 @@ async function requisicaoAPI(url, opcoes = {}) {
     btnGerenciarHorarios.addEventListener('click', function(){
         alternarSecao(secaoHorarios)
         carregarHorariosAdmin()
+        carregarExpedientes().catch(() => alert('Não foi possível carregar as datas específicas.'))
     })
 
     async function carregarHorariosAdmin(){
@@ -348,6 +443,7 @@ async function requisicaoAPI(url, opcoes = {}) {
             const resposta = await requisicaoAPI(API_HORARIOS)
             const dados = await resposta.json()
 
+            horariosPadrao = dados.horarios
             listaHorarios.innerHTML = ''
 
             dados.horarios.forEach(function(horario){
@@ -1119,12 +1215,15 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
         try{
             const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dadosAgendamentos = await respostaAgendamentos.json()
+            const respostaHorarios = await requisicaoAPI(API_HORARIOS)
+            const dadosHorarios = await respostaHorarios.json()
+            const datasExtras = dadosHorarios.datasEspecificas || []
 
             calendarioAdmin.innerHTML = ''
 
             const hoje = new Date()
-            const ano = hoje.getFullYear()
-            const mes = hoje.getMonth()
+            const [ano, numeroMes] = mesAgenda.value.split('-').map(Number)
+            const mes = numeroMes - 1
 
             const quantidadeDias = new Date(ano, mes + 1, 0).getDate()
 
@@ -1141,7 +1240,9 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
                 })
 
                 const temAgendamentos = agendamentosDoDia.length > 0
-                const cardDia = document.createElement(temAgendamentos ? 'button' : 'div')
+                const podeConfigurar = dataFormatada >= dataExpediente.min
+                const extra = datasExtras.find(item => item.data === dataFormatada)
+                const cardDia = document.createElement(temAgendamentos || podeConfigurar ? 'button' : 'div')
                 cardDia.dataset.data = dataFormatada
                 cardDia.classList.add('dia-calendario')
 
@@ -1160,6 +1261,13 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
                     })
                 }
 
+                if (!temAgendamentos && podeConfigurar) {
+                    cardDia.type = 'button'
+                    cardDia.setAttribute('aria-label', `Definir atendimento em ${dataFormatada.split('-').reverse().join('/')}`)
+                    cardDia.addEventListener('click', () => {abrirExpediente(dataFormatada).catch(() => alert('Não foi possível abrir a configuração desta data.'))})
+                }
+                if (extra) cardDia.classList.add('dia-extra')
+
                 if(dataFormatada === hoje.toLocaleDateString('sv-SE')){
                     cardDia.classList.add('dia-hoje')
                 }
@@ -1174,10 +1282,16 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
                     ${
                         agendamentosDoDia.length > 0
                         ? `<span class="badge-agendamento">${agendamentosDoDia.length} agendamento(s)</span>`
-                        : `<span>Livre</span>`
+                        : `<span>${podeConfigurar ? 'Definir atendimento' : 'Livre'}</span>`
                     }
                 `
 
+                if (extra) {
+                    const legenda = document.createElement('span')
+                    legenda.className = 'legenda-data-extra'
+                    legenda.textContent = 'Atendimento extra'
+                    cardDia.appendChild(legenda)
+                }
                 calendarioAdmin.appendChild(cardDia)
             }
 

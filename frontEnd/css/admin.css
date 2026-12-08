@@ -128,3 +128,22 @@ button:disabled{opacity:.5;cursor:not-allowed}
 button.dia-calendario{width:100%;font-weight:400;cursor:pointer}
 button.dia-com-agendamento:hover{background:linear-gradient(135deg,#241d09,#42320c);border-color:#f7d96c}
 .dia-calendario .badge-agendamento{color:#000}
+.config-data-especifica{margin-bottom:30px;padding:22px;border:1px solid #67582d;border-radius:14px;background:#18160f;scroll-margin-top:20px}
+.config-data-especifica h3,.titulo-semana{color:var(--dourado);margin-bottom:12px;font-size:21px}
+.config-data-especifica>p{color:var(--suave);font-size:14px;line-height:1.6;margin-bottom:18px}
+.form-expediente{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;align-items:end}
+.form-expediente>button{grid-column:1/-1;justify-self:start;min-width:180px}
+#mensagem-expediente{margin-top:16px;color:#e1cf8c}
+.lista-expedientes{display:grid;gap:12px;margin-top:20px}
+.item-expediente{display:flex;justify-content:space-between;align-items:center;gap:14px;padding:16px;border:1px solid var(--borda);border-radius:12px;background:#111;min-width:0}
+.item-expediente strong{color:var(--dourado)}
+.item-expediente p,.descricao-expediente{font-size:13px;color:var(--suave)}
+.acoes-expediente{display:flex;gap:8px;flex-shrink:0}
+.mes-agenda{display:grid;gap:8px;max-width:280px;color:var(--suave);font-size:14px}
+button.dia-calendario:hover{background:#23211a;border-color:#ad923a}
+.dia-calendario>strong{color:#fff}
+.dia-com-agendamento>strong{color:var(--dourado)}
+.dia-extra{border-color:#867343}
+.dia-calendario .legenda-data-extra{color:#d4af37;font-size:10px}
+@media(max-width:760px){.form-expediente{grid-template-columns:repeat(2,minmax(0,1fr))}.item-expediente{flex-direction:column;align-items:stretch}.acoes-expediente>*{flex:1}.config-data-especifica{padding:16px}}
+@media(max-width:480px){.form-expediente{grid-template-columns:minmax(0,1fr)}.form-expediente>button{width:100%;min-width:0}.acoes-expediente{flex-wrap:wrap}}

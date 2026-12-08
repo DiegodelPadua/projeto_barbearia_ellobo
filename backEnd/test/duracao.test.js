@@ -33,3 +33,20 @@ test('cancelados não ocupam tempo e reagendamento ignora apenas a própria rese
     assert.ok(horarios(60,reservas,[],1).includes('10:00'))
     assert.ok(!horarios(60,reservas,[],1).includes('10:30'))
 })
+
+test('expediente pontual abre somente a data escolhida sem alterar a semana', () => {
+    const fechado = [{...trabalho[0],trabalha:false}]
+    const extra = [{data,inicio:'10:00',fim:'12:00',intervalo:30,trabalha:true}]
+    const livres = calcular(data,fechado,[],[],30,undefined,extra).horariosDisponiveis
+    assert.ok(livres.includes('10:00'))
+    assert.ok(livres.includes('11:30'))
+    assert.ok(!livres.includes('12:00'))
+    assert.deepEqual(calcular('2027-01-11',fechado,[],[],30,undefined,extra).horariosDisponiveis,[])
+    assert.equal(fechado[0].trabalha,false)
+})
+test('expediente específico substitui horas daquele dia, mas não ignora bloqueios', () => {
+    const extra = [{data,inicio:'12:00',fim:'15:00',intervalo:30,trabalha:true}]
+    const livres = calcular(data,trabalho,[{data,horarioInicio:'13:00',horarioFim:'14:00'}],[],60,undefined,extra).horariosDisponiveis
+    assert.deepEqual(livres,['12:00','14:00'])
+    assert.deepEqual(calcular(data,trabalho,[{data,diaInteiro:true}],[],30,undefined,extra).horariosDisponiveis,[])
+})

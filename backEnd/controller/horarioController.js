@@ -8,7 +8,10 @@ const listarHorarios = async function (request, response) {
     return response.status(200).json({
         status: true,
         quantidade: horarios.length,
-        horarios
+        horarios,
+        datasEspecificas: (await require('../model/registroStore').listar('expedientes'))
+            .filter(item => item.data >= new Date().toLocaleDateString('sv-SE', {timeZone: 'America/Sao_Paulo'}))
+            .map(({data, inicio, fim, intervalo, trabalha}) => ({data, inicio, fim, intervalo, trabalha}))
     })
 }
 

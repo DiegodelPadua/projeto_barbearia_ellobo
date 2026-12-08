@@ -182,6 +182,20 @@
                     Configure os dias de trabalho, horário de início, horário de encerramento e intervalo entre atendimentos.
                 </p>
 
+                <div class="config-data-especifica" id="config-data-especifica">
+                    <h3>Trabalhar numa data</h3>
+                    <p>Abra uma data só, sem mudar sua semana inteira. Os bloqueios cadastrados continuam valendo.</p>
+                    <form id="form-expediente" class="form-expediente">
+                        <label class="campo-horario">Data<input type="date" id="expediente-data" required></label>
+                        <label class="campo-horario">Início<input type="time" id="expediente-inicio" value="09:00" required></label>
+                        <label class="campo-horario">Fim<input type="time" id="expediente-fim" value="18:00" required></label>
+                        <label class="campo-horario">Intervalo (min)<input type="number" id="expediente-intervalo" min="1" max="1440" step="1" value="30" required></label>
+                        <button type="submit">Liberar esta data</button>
+                    </form>
+                    <p id="mensagem-expediente" role="status" aria-live="polite"></p>
+                    <div id="lista-expedientes" class="lista-expedientes"></div>
+                </div>
+                <h3 class="titulo-semana">Sua semana padrão</h3>
                 <div class="lista-horarios" id="lista-horarios"></div>
 
             </section>
@@ -252,9 +266,10 @@
                 <h2>Agenda do Mês</h2>
 
                 <p class="descricao-secao">
-                    Os dias destacados possuem clientes agendados.
+                    Dias com reservas abrem os agendamentos. Toque num dia livre a partir de hoje para definir o atendimento só naquela data.
                 </p>
 
+                <label class="mes-agenda">Mês da agenda<input type="month" id="mes-agenda"></label>
                 <div class="calendario-admin" id="calendario-admin"></div>
 
             </section>

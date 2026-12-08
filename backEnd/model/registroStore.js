@@ -1,6 +1,6 @@
 const pool = require('../config/db')
 
-const tipos = new Set(['clientes', 'colaboradores', 'servicos', 'horarios', 'bloqueios', 'agendamentos'])
+const tipos = new Set(['clientes', 'colaboradores', 'servicos', 'horarios', 'bloqueios', 'agendamentos', 'expedientes'])
 function conferirTipo(tipo) {
     if (!tipos.has(tipo)) throw new Error('Tipo de registro inválido.')
 }
@@ -57,7 +57,7 @@ async function travarAgenda(conexao) {
 }
 
 async function inserir(tipo, registro, conexao = pool) {
-    if (conexao === pool && ['servicos', 'bloqueios'].includes(tipo)) {
+    if (conexao === pool && ['servicos', 'bloqueios', 'expedientes'].includes(tipo)) {
         return transacao(async conn => {await travarAgenda(conn); return inserir(tipo, registro, conn)})
     }
     await conexao.execute(`INSERT INTO el_lobo_registros
@@ -83,7 +83,7 @@ async function transacao(acao) {
 async function atualizar(tipo, id, alteracoes, conexaoExterna) {
     conferirTipo(tipo)
     const executar = async conexao => {
-        if (['horarios', 'servicos', 'agendamentos', 'bloqueios'].includes(tipo)) await travarAgenda(conexao)
+        if (['horarios', 'servicos', 'agendamentos', 'bloqueios', 'expedientes'].includes(tipo)) await travarAgenda(conexao)
         // A trava evita perder uma atualização concorrente do mesmo registro.
         const [linhas] = await conexao.execute('SELECT conteudo FROM el_lobo_registros WHERE tipo = ? AND id = ? FOR UPDATE', [tipo, id])
         if (!linhas.length) return false
@@ -100,7 +100,7 @@ async function atualizar(tipo, id, alteracoes, conexaoExterna) {
 async function remover(tipo, id) {
     conferirTipo(tipo)
     return transacao(async conexao => {
-        if (['horarios', 'servicos', 'agendamentos', 'bloqueios'].includes(tipo)) await travarAgenda(conexao)
+        if (['horarios', 'servicos', 'agendamentos', 'bloqueios', 'expedientes'].includes(tipo)) await travarAgenda(conexao)
         const [resultado] = await conexao.execute('DELETE FROM el_lobo_registros WHERE tipo = ? AND id = ?', [tipo, id])
         return resultado.affectedRows > 0
     })

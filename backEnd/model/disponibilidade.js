@@ -10,9 +10,9 @@ const minutos = hora => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3))
 const formatarHora = valor => `${String(Math.floor(valor / 60)).padStart(2, '0')}:${String(valor % 60).padStart(2, '0')}`
 const sobrepoe = (inicio, fim, outroInicio, outroFim) => inicio < outroFim && outroInicio < fim
 
-function calcular(data, horarios, bloqueios, agendamentos, duracao, ignorarId) {
+function calcular(data, horarios, bloqueios, agendamentos, duracao, ignorarId, datasEspecificas = []) {
     const diaSemana = dias[new Date(`${data}T12:00:00Z`).getUTCDay()]
-    const trabalho = horarios.find(item => item.diaSemana === diaSemana)
+    const trabalho = datasEspecificas.find(item => item.data === data) || horarios.find(item => item.diaSemana === diaSemana)
     const resultado = {status: true, data, diaSemana, horariosDisponiveis: []}
     if (!trabalho || trabalho.trabalha !== true) return resultado
     const intervalo = Number(trabalho.intervalo)
@@ -53,9 +53,9 @@ async function consultar(data, ignorarId, opcoes = {}) {
         if (!duracaoValida(servico.duracao)) throw Object.assign(new Error('Duração inválida.'), {status: 400})
         duracao = servico.duracao
     }
-    const [horarios, bloqueios, agendamentos] = await Promise.all([
-        store.listar('horarios', conexao), store.listar('bloqueios', conexao), store.listar('agendamentos', conexao)
+    const [horarios, bloqueios, agendamentos, datasEspecificas] = await Promise.all([
+        store.listar('horarios', conexao), store.listar('bloqueios', conexao), store.listar('agendamentos', conexao), store.listar('expedientes', conexao)
     ])
-    return calcular(data, horarios, bloqueios, agendamentos, duracao, ignorarId)
+    return calcular(data, horarios, bloqueios, agendamentos, duracao, ignorarId, datasEspecificas)
 }
 module.exports = {consultar, calcular, dataValida, horaValida, duracaoValida}

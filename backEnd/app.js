@@ -19,7 +19,7 @@ app.use((request, response, next) => {
     response.setHeader('X-Frame-Options', 'DENY')
     next()
 })
-app.use(['/clientes', '/colaboradores', '/agendamentos', '/bloqueios'], (request, response, next) => {
+app.use(['/clientes', '/colaboradores', '/agendamentos', '/bloqueios', '/expedientes'], (request, response, next) => {
     response.setHeader('Cache-Control', 'no-store')
     next()
 })
@@ -28,6 +28,7 @@ app.use(express.json({limit: '16kb'}))
 app.use('/servicos', servicoRoutes)
 app.use('/colaboradores', colaboradorRoutes)
 app.use('/horarios', horarioRoutes)
+app.use('/expedientes', require('./routes/expedienteRoutes'))
 app.use('/bloqueios', bloqueioRoutes)
 app.use('/clientes', clienteRoutes)
 app.use('/agendamentos', agendamentoRoutes)
