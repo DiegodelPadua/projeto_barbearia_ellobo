@@ -74,6 +74,22 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         assert.equal((await req(a, '/database/clientes.json')).code, 404)
         assert.equal((await req(a, '/clientes/login', 'POST', {email: '0@EXAMPLE.TEST', senha: 'senha-teste-12345'})).code, 200)
     })
+    await t.test('parser rejeita JSON inválido, excesso de tamanho e gzip corrompido sem derrubar a aplicação', async () => {
+        const {gzipSync} = require('node:zlib')
+        const grande = JSON.stringify({nome:'x'.repeat(20000)})
+        for (const [body, headers, status] of [
+            ['{invalido', {}, 400],
+            [grande, {}, 413],
+            [gzipSync(grande), {'Content-Encoding':'gzip'}, 413],
+            [Buffer.from('gzip-invalido'), {'Content-Encoding':'gzip'}, 400]
+        ]) {
+            const resposta = await fetch(a.url+'/clientes/login', {method:'POST',
+                headers:{'Content-Type':'application/json',...headers}, body, signal:AbortSignal.timeout(5000)})
+            assert.equal(resposta.status,status)
+            await resposta.text()
+            assert.equal((await req(a,'/')).code,200)
+        }
+    })
     await t.test('todas as rotas administrativas recusam visitantes e clientes', async () => {
         const rotas = [
             ['GET', '/clientes'], ['GET', '/colaboradores'], ['GET', '/bloqueios'],

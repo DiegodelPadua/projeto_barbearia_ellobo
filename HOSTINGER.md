@@ -227,3 +227,13 @@ Ativação:
 Se o Google bloquear o acesso em modo de teste, confira o email cadastrado em Público-alvo → Usuários de teste. Se indicar origin_mismatch, confira a origem exata do endereço aberto no navegador. Se cancelar a escolha da conta ou se o SDK estiver indisponível, email e senha continuam disponíveis. A publicação do código por si só não ativa o OAuth: é necessário configurar o ID e validar o fluxo com uma conta Google real.
 
 A tabela el_lobo_google é criada automaticamente no mesmo MySQL, com sub e cliente_id únicos. Nenhum dado de cliente ou agendamento é apagado. Testes usam certificados locais e um banco isolado; não acessam contas Google reais.
+
+## Atualizações de segurança das dependências
+
+Em 11/12/2026, a árvore foi atualizada para corrigir os alertas de proxy-addr, body-parser e qs: proxy-addr 2.0.8 em ambos os pacotes; body-parser 2.4.0 na raiz e 1.20.9 no backend; qs 6.17.2 em ambos. O backend permanece no Express 4 (4.22.3); o Express da raiz foi atualizado para 5.3.0. O override de qs usa a versão corrigida 6.17.2 ou compatível, porque o Express 4 restringe a faixa transitiva à série 6.16. Os lockfiles registram as versões exatas testadas.
+
+As dependências não utilizadas googleapis e cors foram removidas. O login Google usa google-auth-library, que permanece instalado. As pastas node_modules deixaram de ser versionadas; o .gitignore existente já as ignora. No deploy, npm ci na raiz executa o postinstall e instala o backend com seu próprio lockfile. Não enviar pastas node_modules antigas junto com a aplicação.
+
+Para verificar os dois conjuntos de dependências, execute npm audit na raiz e npm audit --prefix backEnd. Ambos retornaram zero vulnerabilidades conhecidas nessa data, após instalação limpa. Isso registra o resultado do catálogo de avisos naquele momento e não substitui futuras atualizações. A suíte HTTP inclui rejeição de JSON inválido, corpo excessivo, corpo comprimido excessivo e gzip inválido, conferindo que o processo continua atendendo depois de cada rejeição.
+
+Para aplicar no site, implante novamente a branch codex/preparar-hostinger e execute uma nova análise de vulnerabilidades no painel da Hostinger depois da instalação. Não é necessário alterar variáveis, banco, domínio ou Google OAuth para esta atualização.
