@@ -1,7 +1,7 @@
 const store = require('./registroStore')
 
-const buscarClientePorEmail = async email => {
-    const [linhas] = await store.pool.execute(
+const buscarClientePorEmail = async (email, conexao = store.pool) => {
+    const [linhas] = await conexao.execute(
         'SELECT conteudo FROM el_lobo_registros WHERE tipo = ? AND email_cliente = ?',
         ['clientes', email.trim().toLowerCase()]
     )

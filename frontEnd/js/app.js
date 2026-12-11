@@ -423,7 +423,18 @@ async function carregarMeusAgendamentos(){
     }
 }
 
+// Mesmo fluxo de sessão e agenda para login tradicional e Google.
+window.addEventListener('cliente-autenticado-google', event => {
+    tokenCliente = event.detail.token
+    clienteLogado = event.detail.cliente
+    localStorage.setItem('tokenCliente', tokenCliente)
+    localStorage.setItem('clienteLogado', JSON.stringify(clienteLogado))
+    verificarClienteLogado()
+})
+
 btnSairCliente.addEventListener('click', function () {
+    window.google?.accounts?.id?.disableAutoSelect()
+
     localStorage.removeItem('clienteLogado')
     localStorage.removeItem('tokenCliente')
 

@@ -959,3 +959,27 @@ header nav a.link-equipe:hover{color:#d4af37}
 .chamada-curso a{flex-shrink:0;display:inline-flex;min-height:48px;align-items:center;padding:14px 20px;border-radius:10px;background:#d4af37;color:#111;font-weight:700;text-decoration:none}
 @media(max-width:650px){.chamada-curso{margin:16px 20px 40px;padding:24px;flex-direction:column;align-items:stretch}.chamada-curso a{justify-content:center}.chamada-curso h2{font-size:28px}}
 @media(max-width:480px){header nav{gap:8px}header nav a{font-size:13px}header nav a.link-equipe{padding-left:8px}}
+
+/* Acesso Google: complemento discreto do cadastro, com foco em telas pequenas. */
+.login-container {flex-direction:column;gap:20px}
+.acesso-google {width:100%;max-width:500px;padding:20px;border:1px solid #38342a;border-radius:20px;background:#171611;text-align:center}
+.acesso-google[hidden],.google-dialog [hidden] {display:none}
+.acesso-google p {margin:0 0 14px;line-height:1.5}
+.acesso-google small {display:block;color:#c8c4ba;line-height:1.5;margin-top:14px}
+#botao-google {display:flex;justify-content:center;min-height:44px}
+#aviso-google:empty {display:none}
+#aviso-google {margin-top:12px}
+.google-dialog {box-sizing:border-box;width:calc(100% - 32px);max-width:440px;max-height:90dvh;overflow:auto;margin:auto;padding:28px 24px;border:1px solid #d4af37;border-radius:20px;background:#111;color:#fff}
+.google-dialog::backdrop {background:rgba(0,0,0,.8)}
+.google-dialog form {display:flex;flex-direction:column;gap:16px;min-width:0}
+.google-dialog h2 {font-size:25px;color:#d4af37;line-height:1.25}
+.google-dialog p {line-height:1.5;overflow-wrap:anywhere}
+.google-dialog label {display:block;margin-bottom:8px;color:#e3c969}
+.google-dialog input {box-sizing:border-box;width:100%;min-width:0;padding:14px;border:1px solid #555;border-radius:10px;font-size:16px;background:#222;color:white}
+.google-dialog button {min-height:46px;width:100%}
+.google-dialog .cancelar-google {background:transparent;border:1px solid #777;color:#fff}
+.google-dialog :focus-visible {outline:2px solid #f6da71;outline-offset:3px}
+#erro-google {color:#ffb5b5}
+#erro-google:empty {display:none}
+#conta-google {color:#b6d7be;font-size:14px}
+@media(max-width:480px) {.google-dialog {padding:24px 20px}.acesso-google {padding:20px}}

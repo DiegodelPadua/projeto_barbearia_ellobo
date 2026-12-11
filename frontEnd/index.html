@@ -65,6 +65,12 @@
     </section>
 
     <section class="login-container" id="area-login">
+        <div id="acesso-google" class="acesso-google" hidden>
+            <p>Seu próximo horário, sem complicação.</p>
+            <div id="botao-google"></div>
+            <p id="aviso-google" role="status" aria-live="polite"></p>
+            <small>Ou continue com email e senha abaixo.</small>
+        </div>
 
         <form class="form-login" id="form-cadastro">
 
@@ -395,9 +401,28 @@
         </div>
     </dialog>
 
+    <dialog id="completar-google" class="google-dialog" aria-labelledby="titulo-google">
+        <form id="form-completar-google">
+            <h2 id="titulo-google">Falta só um detalhe!</h2>
+            <p id="conta-google"></p>
+            <p id="instrucao-google"></p>
+            <div id="campo-telefone-google">
+                <label for="telefone-google">Seu WhatsApp com DDD</label>
+                <input id="telefone-google" type="tel" autocomplete="tel-national" placeholder="(11) 98765-4321" maxlength="20">
+            </div>
+            <div id="campo-senha-google" hidden>
+                <label for="senha-google">Sua senha do EL LOBO</label>
+                <input id="senha-google" type="password" autocomplete="current-password" maxlength="72">
+            </div>
+            <p id="erro-google" role="alert"></p>
+            <button type="submit">Bora continuar!</button>
+            <button type="button" id="cancelar-google" class="cancelar-google">Agora não</button>
+        </form>
+    </dialog>
     <script src="./js/seguranca.js"></script>
     <script src="./js/seletores.js"></script>
     <script src="./js/app.js"></script>
+    <script src="./js/login-google.js"></script>
 
 </body>
 </html>

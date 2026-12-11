@@ -14,7 +14,7 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
     const banco = `ellobo_test_${Date.now()}`
     await conexao.query(`CREATE DATABASE \`${banco}\` CHARACTER SET utf8mb4`)
     const processos = []
-    const ambiente = {...process.env, EMAIL_ENABLED: 'false', NODE_ENV: 'production', JWT_SECRET: 'test-only-key-000000000000000000000000000000000',
+    const ambiente = {...process.env, GOOGLE_CLIENT_ID: '', EMAIL_ENABLED: 'false', NODE_ENV: 'production', JWT_SECRET: 'test-only-key-000000000000000000000000000000000',
         ADMIN_EMAIL: 'admin@example.test', ADMIN_PASSWORD: 'test-only-admin-password-123456',
         DB_HOST: process.env.TEST_DB_HOST, DB_PORT: process.env.TEST_DB_PORT || '3306',
         DB_SERVER_PUBLIC_KEY: chavePublica || '', DB_USER: process.env.TEST_DB_USER, DB_PASSWORD: process.env.TEST_DB_PASSWORD, DB_NAME: banco}
@@ -348,6 +348,24 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         assert.equal((await req(a,'/curso/admin','GET',undefined,admin)).body.interessados.length,1)
         assert.equal((await req(a,`/curso/admin/interesses/${cadastro.body.id}`,'DELETE',undefined,admin)).code,200)
         assert.equal((await req(a,'/curso/admin','GET',undefined,admin)).body.interessados.length,0)
+    })
+
+    await t.test('Google preserva contas, exige vínculo comprovado e salva cadastro uma única vez', async () => {
+        assert.deepEqual((await req(a,'/clientes/google/configuracao')).body,{clientId:null})
+        assert.equal((await req(a,'/clientes/google','POST',{credential:'falso',email:'admin@example.test',tipo:'admin'})).code,503)
+        await new Promise((resolve,reject)=>{
+            const helper=spawn(process.execPath,['test/google-mysql-helper.cjs'],{cwd:path.join(__dirname,'..'),env:{...ambiente,GOOGLE_CLIENT_ID:''},stdio:['ignore','pipe','pipe']})
+            let saida='';helper.stdout.on('data',d=>saida+=d);helper.stderr.on('data',d=>saida+=d)
+            helper.once('error',reject)
+            helper.once('exit',codigo=>codigo===0&&saida.includes('google-mysql-ok')?resolve():reject(new Error(saida)))
+        })
+        assert.equal((await req(a,'/clientes/login','POST',{email:'google-novo@example.test',senha:'qualquer'})).code,401)
+        const tradicional=await req(a,'/clientes/login','POST',{email:'0@example.test',senha:'senha-teste-12345'})
+        assert.equal(tradicional.code,200)
+        assert.equal((await req(a,'/clientes','GET',undefined,tradicional.body.token)).code,403)
+        const clientes=(await req(a,'/clientes','GET',undefined,admin)).body.clientes
+        assert.equal(clientes.filter(c=>c.email==='google-novo@example.test').length,1)
+        assert.ok(clientes.every(c=>!('senha' in c)))
     })
 
 })

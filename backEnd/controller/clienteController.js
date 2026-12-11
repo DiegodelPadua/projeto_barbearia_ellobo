@@ -71,7 +71,7 @@ const loginCliente = async function (request, response) {
 
     const cliente = await clienteDAO.buscarClientePorEmail(email)
 
-    if (!cliente) {
+    if (!cliente || !cliente.senha) {
         return response.status(401).json({
             status: false,
             message: 'Email ou senha inválidos.'

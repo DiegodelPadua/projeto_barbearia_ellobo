@@ -205,3 +205,25 @@ No painel, Curso de Barbearia → Ver Interessados mostra contatos, mensagem, da
 As contagens de acesso e clique no PDF são anônimas e deduplicadas por sessão de navegação/dia; não identificam a pessoa que apenas visita. O nome aparece somente depois do cadastro voluntário. Cliques no PDF não comprovam conclusão do download e abertura de WhatsApp não comprova mensagem enviada. Não são armazenados IP ou impressão digital do dispositivo para essas contagens. A página explica o uso dos dados e oferece a exclusão pelo contato da barbearia.
 
 Os dados usam os tipos curso_interesses e curso_eventos na tabela MySQL existente, e as configurações usam el_lobo_meta. Não é necessário criar banco, tabela ou variáveis. O padrão é receber interessados no WhatsApp fornecido; o painel permite pausar quando necessário. O conteúdo do PDF é introdutório e não substitui orientação profissional, normas sanitárias ou os manuais dos equipamentos.
+
+## Login de clientes com Google
+
+O botão oficial “Continuar com Google” aparece no cadastro/login somente quando GOOGLE_CLIENT_ID está configurado. A aplicação usa Google Identity Services e valida o ID token no servidor com google-auth-library: assinatura, emissor, audiência, validade e email verificado. Nenhum Client Secret é necessário neste fluxo. A credencial Google permanece somente em memória no navegador durante a conclusão do acesso e não é registrada em logs nem gravada no MySQL.
+
+No primeiro cadastro Google, nome e email vêm da identidade verificada e o cliente informa WhatsApp com DDD. Cadastros existentes precisam confirmar a senha do EL LOBO uma vez para vincular a conta, pois o cadastro antigo não verificava a propriedade do email. A vinculação preserva ID, telefone, nome e agendamentos. Depois, o identificador imutável sub do Google identifica a conta, mesmo se o email Google mudar. Uma conta local admite uma conta Google vinculada. Clientes Google não recebem uma senha fictícia. A senha tradicional continua funcionando para contas que já a possuíam.
+
+A integração é exclusiva de clientes; não concede acesso administrativo. A sessão local mantém a validade atual de duas horas. Ao clicar em Sair, a sessão local é removida; o site não força uma nova entrada automática. A conta Google já conectada no dispositivo facilita a escolha, mas pode exigir confirmação/consentimento. Não há acesso silencioso a contas do navegador.
+
+Ativação:
+
+1. Acesse https://console.cloud.google.com/ e crie/selecione um projeto, por exemplo EL LOBO.
+2. Abra Google Auth Platform (https://console.cloud.google.com/auth/overview). Se aparecer “Começar”/“Get started”, preencha nome EL LOBO, email de suporte e contato; escolha público externo para clientes com conta Google. Em modo de teste, adicione os emails de teste em Público-alvo/Audience. Para liberar aos clientes em geral, publique o aplicativo nessa área quando estiver pronto.
+3. Em Clientes/Clients, clique em Criar cliente/Create client e selecione Aplicativo da Web/Web application.
+4. Em Origens JavaScript autorizadas/Authorized JavaScript origins, adicione https://ellobobarbershop.com, sem caminho nem barra final. Adicione https://www.ellobobarbershop.com somente se também atender clientes nesse endereço. Cada origem usada precisa constar exatamente com seu protocolo e hostname. Não é necessário URI de redirecionamento para este fluxo de botão com callback JavaScript.
+5. Copie o ID de cliente terminado em .apps.googleusercontent.com. Ele é público. Não envie nem adicione Client Secret ao site.
+6. Na Hostinger (https://hpanel.hostinger.com/), abra Sites → Web Apps → o aplicativo EL LOBO → configurações/variáveis de ambiente e adicione GOOGLE_CLIENT_ID com esse ID. Preserve todas as variáveis atuais, especialmente as do MySQL e JWT. Salve e faça o deploy da branch codex/preparar-hostinger.
+7. No domínio definitivo, teste um novo cliente Google: escolher a conta, informar WhatsApp uma vez, agendar e sair. Entre novamente e confira os agendamentos. Teste também uma conta antiga: confirme a senha do EL LOBO uma vez e depois entre novamente pelo Google.
+
+Se o Google bloquear o acesso em modo de teste, confira o email cadastrado em Público-alvo → Usuários de teste. Se indicar origin_mismatch, confira a origem exata do endereço aberto no navegador. Se cancelar a escolha da conta ou se o SDK estiver indisponível, email e senha continuam disponíveis. A publicação do código por si só não ativa o OAuth: é necessário configurar o ID e validar o fluxo com uma conta Google real.
+
+A tabela el_lobo_google é criada automaticamente no mesmo MySQL, com sub e cliente_id únicos. Nenhum dado de cliente ou agendamento é apagado. Testes usam certificados locais e um banco isolado; não acessam contas Google reais.
