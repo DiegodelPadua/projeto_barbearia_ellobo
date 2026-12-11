@@ -19,16 +19,20 @@
             >
         </div>
 
-        <nav>
+        <nav aria-label="Navegação principal">
             <a href="#">Início</a>
             <a href="#servicos">Serviços</a>
             <a href="#sobre">Sobre</a>
             <a href="#contato">Contato</a>
+            <a href="./curso.html">Curso</a>
+            <a href="./admin.html" class="link-equipe" id="link-admin" aria-label="Acessar painel da equipe" title="Acesso do colaborador">Equipe</a>
 
-            <a href="./admin.html" class="btn-admin" id="link-admin">
-                Área do Colaborador
-            </a>
+
         </nav>
+
+        <button type="button" class="btn-agendar-topo" id="btn-agendar-topo">
+            Agendar meu horário
+        </button>
 
         <div class="usuario-logado escondido" id="usuario-logado">
             <span id="nome-usuario"></span>
@@ -61,6 +65,12 @@
     </section>
 
     <section class="login-container" id="area-login">
+        <div id="acesso-google" class="acesso-google" hidden>
+            <p>Seu próximo horário, sem complicação.</p>
+            <div id="botao-google"></div>
+            <p id="aviso-google" role="status" aria-live="polite"></p>
+            <small>Ou continue com email e senha abaixo.</small>
+        </div>
 
         <form class="form-login" id="form-cadastro">
 
@@ -134,17 +144,21 @@
             <h2>
                 Agendar Horário
             </h2>
+            <p id="aviso-proximo-servico" class="aviso-proximo-servico" role="status" aria-live="polite" hidden></p>
 
+            <label for="servico">Seu estilo</label>
             <select id="servico" required>
                 <option value="">
                     Selecione um serviço
                 </option>
             </select>
 
+            <label for="data">Seu dia</label>
             <select id="data" required>
                 <option value="">Selecione uma data disponível</option>
             </select>
 
+            <label for="horario">Seu horário</label>
             <select id="horario" required>
                 <option value="">
                     Escolha uma data primeiro
@@ -179,15 +193,11 @@
 
             <input type="hidden" id="id-agendamento-reagendar">
 
-            <label>
-                Nova data
-            </label>
+            <label for="nova-data">Nova data</label>
 
-            <input type="date" id="nova-data" required>
+            <select id="nova-data" required><option value="">Selecione uma data disponível</option></select>
 
-            <label>
-                Novo horário
-            </label>
+            <label for="novo-horario">Novo horário</label>
 
             <select id="novo-horario" required>
                 <option value="">
@@ -215,9 +225,15 @@
 
         <div class="cards">
 
-            <div class="card">
+            <div class="card card-masculino">
+                <span class="especialidade">NOSSA ESPECIALIDADE</span>
                 <h3>Corte Masculino</h3>
-                <p>Cortes modernos e clássicos.</p>
+                <p>Do clássico ao degradê: cabelo masculino é com a EL LOBO.</p>
+            </div>
+
+            <div class="card">
+                <h3>Corte Simples</h3>
+                <p>Seu corte em dia, no seu estilo.</p>
             </div>
 
             <div class="card">
@@ -241,7 +257,7 @@
             </div>
 
             <div class="card">
-                <h3>Pezinho</h3>
+                <h3>Acabamento</h3>
                 <p>Acabamento e alinhamento.</p>
             </div>
 
@@ -257,6 +273,11 @@
 
         </div>
 
+    </section>
+
+    <section class="chamada-curso" aria-labelledby="titulo-curso">
+        <div><span>APRENDA COM QUEM VIVE A BARBEARIA</span><h2 id="titulo-curso">Bora ser barbeiro?</h2><p>Conheça a proposta de aprendizagem com Diego de Pádua, professor com mais de 10 anos de experiência.</p></div>
+        <a href="./curso.html">Conhecer o curso →</a>
     </section>
 
     <section class="sobre" id="sobre">
@@ -364,9 +385,44 @@
         <p>
             © 2016 Barbearia EL LOBO
         </p>
+        <a href="./admin.html" class="acesso-colaborador">
+            Acesso do colaborador
+        </a>
     </footer>
 
+    <dialog id="convite-outro-servico" class="convite-servico" aria-labelledby="titulo-outro-servico" aria-describedby="texto-outro-servico">
+        <span class="selo-reserva">✓ Tá marcado!</span>
+        <h2 id="titulo-outro-servico">Bora fechar o visual? 💈</h2>
+        <p id="texto-outro-servico">Seu horário tá garantido! Vai querer uma barba ou mais algum cuidado?</p>
+        <p id="resumo-reserva-confirmada" class="resumo-reserva-confirmada"></p>
+        <div class="acoes-convite">
+            <button type="button" id="adicionar-outro-servico">Bora, mais um!</button>
+            <button type="button" id="finalizar-reservas" class="finalizar-reservas">Hoje é só!</button>
+        </div>
+    </dialog>
+
+    <dialog id="completar-google" class="google-dialog" aria-labelledby="titulo-google">
+        <form id="form-completar-google">
+            <h2 id="titulo-google">Falta só um detalhe!</h2>
+            <p id="conta-google"></p>
+            <p id="instrucao-google"></p>
+            <div id="campo-telefone-google">
+                <label for="telefone-google">Seu WhatsApp com DDD</label>
+                <input id="telefone-google" type="tel" autocomplete="tel-national" placeholder="(11) 98765-4321" maxlength="20">
+            </div>
+            <div id="campo-senha-google" hidden>
+                <label for="senha-google">Sua senha do EL LOBO</label>
+                <input id="senha-google" type="password" autocomplete="current-password" maxlength="72">
+            </div>
+            <p id="erro-google" role="alert"></p>
+            <button type="submit">Bora continuar!</button>
+            <button type="button" id="cancelar-google" class="cancelar-google">Agora não</button>
+        </form>
+    </dialog>
+    <script src="./js/seguranca.js"></script>
+    <script src="./js/seletores.js"></script>
     <script src="./js/app.js"></script>
+    <script src="./js/login-google.js"></script>
 
 </body>
 </html>

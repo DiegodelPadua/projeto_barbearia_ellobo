@@ -1,46 +1,27 @@
-const jwt = require('jsonwebtoken')
+const tokens = require('../config/tokens')
 
-const JWT_SECRET = 'chave_secreta_el_lobo'
-
-const validarTokenAdmin = function(request, response, next){
-
-    const authHeader = request.headers.authorization
-
-    if(!authHeader){
-        return response.status(401).json({
-            status: false,
-            message: 'Token não enviado.'
-        })
+// Um único verificador para todas as rotas, sem aceitar tokens sem Bearer.
+const validarToken = function(request, response, next) {
+    const header = request.headers.authorization
+    const correspondencia = typeof header === 'string' && /^Bearer ([^\s]+)$/i.exec(header)
+    if (!correspondencia) {
+        return response.status(401).json({status: false, message: 'Faça login para continuar.'})
     }
+    try {
+        request.usuario = tokens.verificar(correspondencia[1])
+    } catch (erro) {
+        return response.status(401).json({status: false, message: 'Sessão inválida ou expirada. Faça login novamente.'})
+    }
+    next()
+}
 
-    const token = authHeader.replace('Bearer ', '')
-
-    try{
-
-        const dadosToken = jwt.verify(token, JWT_SECRET)
-
-        if(dadosToken.tipo !== 'admin'){
-            return response.status(403).json({
-                status: false,
-                message: 'Acesso permitido apenas para colaboradores.'
-            })
+const validarTokenAdmin = function(request, response, next) {
+    validarToken(request, response, () => {
+        if (request.usuario.tipo !== 'admin') {
+            return response.status(403).json({status: false, message: 'Acesso permitido apenas para administradores.'})
         }
-
-        request.usuario = dadosToken
-
         next()
-
-    }catch(error){
-
-        return response.status(401).json({
-            status: false,
-            message: 'Token inválido ou expirado.'
-        })
-
-    }
-
+    })
 }
 
-module.exports = {
-    validarTokenAdmin
-}
+module.exports = {validarToken, validarTokenAdmin}

@@ -135,11 +135,40 @@
                     </button>
                 </div>
 
+                <div class="admin-card">
+                    <h2>Curso de Barbearia</h2><p>Acompanhe os interessados e os acessos ao curso.</p><button id="btn-curso">Ver Interessados</button>
+                </div>
             </div>
+
+            <section class="secao-admin escondido" id="secao-curso">
+                <h2>Interessados no curso</h2>
+                <p class="descricao-secao">Visitas e cliques no PDF são contagens anônimas por sessão de navegação e dia. Nome e contato aparecem somente após o cadastro. “WhatsApp aberto” não confirma envio ou leitura de mensagem.</p>
+                <div class="dashboard-resumo curso-resumo">
+                    <div class="dashboard-card"><h3>Visitas ao curso</h3><strong id="curso-total-visitas">0</strong></div>
+                    <div class="dashboard-card"><h3>Cadastros no painel</h3><strong id="curso-total-cadastros">0</strong></div>
+                    <div class="dashboard-card"><h3>Abriram o WhatsApp</h3><strong id="curso-total-whatsapp">0</strong></div>
+                    <div class="dashboard-card"><h3>Cliques no PDF</h3><strong id="curso-total-downloads">0</strong></div>
+                </div>
+                <form id="form-config-curso" class="config-data-especifica curso-config">
+                    <label class="campo-horario">WhatsApp do curso com DDD<input type="tel" id="curso-whatsapp" required maxlength="24"></label>
+                    <label class="curso-publicado"><input type="checkbox" id="curso-publicado"> Receber novos interessados</label>
+                    <button type="submit">Salvar configuração</button>
+                </form>
+                <div id="lista-interessados-curso" class="lista-interessados-curso"></div>
+            </section>
 
             <section class="secao-admin escondido" id="secao-clientes">
 
                 <h2>Clientes Cadastrados</h2>
+
+                <div class="busca-clientes">
+                    <label for="busca-clientes">Buscar cliente por nome ou telefone</label>
+                    <div class="controles-busca">
+                        <input type="search" id="busca-clientes" placeholder="Ex.: João ou (11) 99999-9999" maxlength="120" autocomplete="off" aria-controls="lista-clientes">
+                        <button type="button" id="limpar-busca-clientes" disabled>Limpar</button>
+                    </div>
+                    <p id="resultado-busca-clientes" role="status" aria-live="polite"></p>
+                </div>
 
                 <div id="lista-clientes"></div>
 
@@ -173,6 +202,32 @@
                     Configure os dias de trabalho, horário de início, horário de encerramento e intervalo entre atendimentos.
                 </p>
 
+                <div class="config-data-especifica">
+                    <h3>Prazo da agenda do cliente</h3>
+                    <p>1 semana libera somente a semana atual, de segunda a domingo. Na segunda-feira, a próxima abre automaticamente. Datas específicas ficam liberadas à parte.</p>
+                    <form id="form-prazo-agenda" class="form-prazo-agenda">
+                        <label class="campo-horario">Semanas abertas (inclui a atual)
+                            <input type="number" id="semanas-agenda" min="1" max="12" step="1" value="1" required>
+                        </label>
+                        <button type="submit">Salvar prazo</button>
+                    </form>
+                    <p id="resumo-prazo-agenda" role="status" aria-live="polite"></p>
+                </div>
+
+                <div class="config-data-especifica" id="config-data-especifica">
+                    <h3>Trabalhar numa data</h3>
+                    <p>Abra uma data só, sem mudar sua semana inteira. Os bloqueios cadastrados continuam valendo.</p>
+                    <form id="form-expediente" class="form-expediente">
+                        <label class="campo-horario">Data<input type="date" id="expediente-data" required></label>
+                        <label class="campo-horario">Início<input type="time" id="expediente-inicio" value="09:00" required></label>
+                        <label class="campo-horario">Fim<input type="time" id="expediente-fim" value="18:00" required></label>
+                        <label class="campo-horario">Intervalo (min)<input type="number" id="expediente-intervalo" min="1" max="1440" step="1" value="30" required></label>
+                        <button type="submit">Liberar esta data</button>
+                    </form>
+                    <p id="mensagem-expediente" role="status" aria-live="polite"></p>
+                    <div id="lista-expedientes" class="lista-expedientes"></div>
+                </div>
+                <h3 class="titulo-semana">Sua semana padrão</h3>
                 <div class="lista-horarios" id="lista-horarios"></div>
 
             </section>
@@ -243,9 +298,10 @@
                 <h2>Agenda do Mês</h2>
 
                 <p class="descricao-secao">
-                    Os dias destacados possuem clientes agendados.
+                    Dias com reservas abrem os agendamentos. Toque num dia livre a partir de hoje para definir o atendimento só naquela data.
                 </p>
 
+                <label class="mes-agenda">Mês da agenda<input type="month" id="mes-agenda"></label>
                 <div class="calendario-admin" id="calendario-admin"></div>
 
             </section>
@@ -254,6 +310,8 @@
 
     </main>
 
+    <script src="./js/seguranca.js"></script>
+    <script src="./js/admin-util.js"></script>
     <script src="./js/admin.js"></script>
 </body>
 </html>

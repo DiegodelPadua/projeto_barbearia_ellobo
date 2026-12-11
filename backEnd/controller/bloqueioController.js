@@ -35,7 +35,7 @@ const criarBloqueio = async function (request, response) {
     }
 
     const novoBloqueio = {
-        id: Date.now(),
+        id: require('../config/id')(),
         data,
         horarioInicio: diaInteiro ? null : horarioInicio,
         horarioFim: diaInteiro ? null : horarioFim,
@@ -77,8 +77,8 @@ const deletarBloqueio = async function (request, response) {
     })
 }
 
-module.exports = {
+module.exports = require('../middlewares/assincrono')({
     listarBloqueios,
     criarBloqueio,
     deletarBloqueio
-}
+})

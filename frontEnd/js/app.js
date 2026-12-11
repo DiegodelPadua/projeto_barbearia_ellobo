@@ -14,7 +14,6 @@ const selectServico = document.getElementById('servico')
 const inputData = document.getElementById('data')
 const selectHorario = document.getElementById('horario')
 
-const linkAdmin = document.getElementById('link-admin')
 const areaUsuarioLogado = document.getElementById('usuario-logado')
 const nomeUsuario = document.getElementById('nome-usuario')
 const btnSairCliente = document.getElementById('btn-sair-cliente')
@@ -30,18 +29,74 @@ const selectNovoHorario = document.getElementById('novo-horario')
 const btnCancelarReagendamento = document.getElementById('btn-cancelar-reagendamento')
 
 
-const API_CLIENTES = 'http://localhost:8080/clientes'
-const API_SERVICOS = 'http://localhost:8080/servicos'
-const API_HORARIOS = 'http://localhost:8080/horarios'
-const API_AGENDAMENTOS = 'http://localhost:8080/agendamentos'
+const API_CLIENTES = '/clientes'
+const API_SERVICOS = '/servicos'
+const API_HORARIOS = '/horarios'
+const API_AGENDAMENTOS = '/agendamentos'
 
 let clienteLogado = JSON.parse(localStorage.getItem('clienteLogado'))
 let tokenCliente = localStorage.getItem('tokenCliente')
+let proximoServico = null
+let ultimaReservaConfirmada = null
+let consultaHorariosAtual = 0
+let confirmandoReserva = false
+const conviteOutroServico = document.getElementById('convite-outro-servico')
+const avisoProximoServico = document.getElementById('aviso-proximo-servico')
+const minutosHorario = valor => Number(valor.slice(0, 2)) * 60 + Number(valor.slice(3))
+
+function mostrarProximoServico(texto) {
+    avisoProximoServico.textContent = texto
+    avisoProximoServico.hidden = !texto
+}
+function oferecerOutroServico(reserva) {
+    ultimaReservaConfirmada = reserva
+    if (!reserva) return
+    document.getElementById('resumo-reserva-confirmada').textContent =
+        `${reserva.servico.nome} · ${reserva.data.split('-').reverse().join('/')} às ${reserva.horario}`
+    if (typeof conviteOutroServico.showModal === 'function') conviteOutroServico.showModal()
+    else if (confirm('Bora fechar o visual? Seu horário tá garantido! Quer marcar outro serviço?')) prepararOutroServico()
+}
+function prepararOutroServico() {
+    const reserva = ultimaReservaConfirmada
+    if (!reserva) return
+    if (conviteOutroServico.open) conviteOutroServico.close()
+    const termino = minutosHorario(reserva.horario) + Number(reserva.servico.duracao)
+    proximoServico = {data: reserva.data, termino}
+    selectServico.value = ''
+    selectServico.dispatchEvent(new Event('change'))
+    inputData.value = [...inputData.options].some(opcao => opcao.value === reserva.data) ? reserva.data : ''
+    selectHorario.innerHTML = '<option value="">Escolha o próximo serviço</option>'
+    mostrarProximoServico('Bora escolher mais um cuidado! Mantivemos o dia e vamos sugerir um horário depois do primeiro serviço. Se não encaixar, você pode escolher outra data.')
+    formularioContainer.scrollIntoView({behavior: 'smooth', block: 'start'})
+    document.getElementById('escolher-servico')?.focus({preventScroll: true})
+}
+document.getElementById('adicionar-outro-servico').addEventListener('click', prepararOutroServico)
+document.getElementById('finalizar-reservas').addEventListener('click', () => {
+    conviteOutroServico.close()
+    areaMeusAgendamentos.scrollIntoView({behavior: 'smooth', block: 'start'})
+})
+
+
+async function requisicaoAPI(url, opcoes = {}) {
+    const resposta = await fetch(url, opcoes)
+    if (resposta.status === 401 && new Headers(opcoes.headers).has('Authorization') && tokenCliente) {
+        localStorage.removeItem('tokenCliente')
+        localStorage.removeItem('clienteLogado')
+        tokenCliente = null
+        alert('Sua sessão expirou. Entre novamente.')
+        location.reload()
+    }
+    return resposta
+}
+
 
 verificarClienteLogado()
 
+// O destaque do cabeçalho usa o mesmo fluxo de cadastro/login e reserva.
+document.getElementById('btn-agendar-topo').addEventListener('click', () => botaoAgendar.click())
+
 botaoAgendar.addEventListener('click', function () {
-    if (clienteLogado) {
+    if (clienteLogado && tokenCliente) {
         abrirAgendamento()
     } else {
         abrirLogin()
@@ -49,14 +104,12 @@ botaoAgendar.addEventListener('click', function () {
 })
 
 function verificarClienteLogado() {
-    if (clienteLogado) {
+    if (clienteLogado && tokenCliente) {
         nomeUsuario.textContent = `Olá, ${clienteLogado.nome}`
         areaUsuarioLogado.classList.remove('escondido')
-        linkAdmin.classList.add('escondido')
         abrirAgendamento()
     } else {
         areaUsuarioLogado.classList.add('escondido')
-        linkAdmin.classList.remove('escondido')
     }
 }
 
@@ -118,7 +171,7 @@ formCadastro.addEventListener('submit', async function (event) {
         senha: senha
     }
 
-    const resposta = await fetch(`${API_CLIENTES}/cadastro`, {
+    const resposta = await requisicaoAPI(`${API_CLIENTES}/cadastro`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -129,6 +182,8 @@ formCadastro.addEventListener('submit', async function (event) {
     const dados = await resposta.json()
 
     if (resposta.ok) {
+        tokenCliente = dados.token
+        localStorage.setItem('tokenCliente', tokenCliente)
         clienteLogado = dados.cliente
 
         localStorage.setItem('clienteLogado', JSON.stringify(clienteLogado))
@@ -150,7 +205,7 @@ formLogin.addEventListener('submit', async function (event) {
         senha: document.getElementById('login-senha').value.trim()
     }
 
-    const resposta = await fetch(`${API_CLIENTES}/login`, {
+    const resposta = await requisicaoAPI(`${API_CLIENTES}/login`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json'
@@ -161,6 +216,8 @@ formLogin.addEventListener('submit', async function (event) {
     const dados = await resposta.json()
 
     if (resposta.ok) {
+        tokenCliente = dados.token
+        localStorage.setItem('tokenCliente', tokenCliente)
         clienteLogado = dados.cliente
 
         localStorage.setItem('clienteLogado', JSON.stringify(clienteLogado))
@@ -173,7 +230,7 @@ formLogin.addEventListener('submit', async function (event) {
 })
 
 async function carregarServicos() {
-    const resposta = await fetch(API_SERVICOS)
+    const resposta = await requisicaoAPI(API_SERVICOS)
     const dados = await resposta.json()
 
     selectServico.innerHTML = '<option value="">Selecione um serviço</option>'
@@ -182,133 +239,130 @@ async function carregarServicos() {
         const option = document.createElement('option')
 
         option.value = servico.id
-        option.textContent = `${servico.nome} - R$ ${servico.preco}`
+        option.textContent = `${servico.nome} · ${Number(servico.preco).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'})}`
 
         selectServico.appendChild(option)
     })
 }
 async function carregarDatasDisponiveis(){
-    const resposta = await fetch(API_HORARIOS)
+    const resposta = await requisicaoAPI(API_HORARIOS)
     const dados = await resposta.json()
 
-    const diasPermitidos = dados.horarios
-        .filter(function(horario){
-            return horario.trabalha === true
-        })
-        .map(function(horario){
-            return horario.diaSemana
-        })
-
+    const selecionada = inputData.value
     inputData.innerHTML = '<option value="">Selecione uma data disponível</option>'
-
-    const hoje = new Date()
-
-    for(let i = 0; i < 60; i++){
-        const data = new Date(hoje)
-        data.setDate(hoje.getDate() + i)
-
-        const diasSemana = [
-            'domingo',
-            'segunda',
-            'terça',
-            'quarta',
-            'quinta',
-            'sexta',
-            'sábado'
-        ]
-
-        const nomeDia = diasSemana[data.getDay()]
-
-        if(diasPermitidos.includes(nomeDia)){
-            const dataFormatada = data.toLocaleDateString('sv-SE')
-
-            const option = document.createElement('option')
-            option.value = dataFormatada
-            option.textContent = data.toLocaleDateString('pt-BR')
-
-            inputData.appendChild(option)
-        }
+    for (const valor of dados.datasDisponiveis || []) {
+        const opcao = document.createElement('option')
+        opcao.value = valor
+        opcao.textContent = valor.split('-').reverse().join('/')
+        inputData.appendChild(opcao)
     }
+    if ([...inputData.options].some(opcao => opcao.value === selecionada)) inputData.value = selecionada
+    const dataReagendamento = inputNovaData.value
+    inputNovaData.innerHTML = '<option value="">Selecione uma data disponível</option>'
+    for (const valor of dados.datasDisponiveis || []) {
+        const opcao = document.createElement('option'); opcao.value = valor; opcao.textContent = valor.split('-').reverse().join('/')
+        inputNovaData.appendChild(opcao)
+    }
+    if ([...inputNovaData.options].some(opcao => opcao.value === dataReagendamento)) inputNovaData.value = dataReagendamento
+
 }
 
-inputData.addEventListener('change', async function () {
-    const dataSelecionada = inputData.value
-    const hoje = new Date().toLocaleDateString('sv-SE')
-
-    if(dataSelecionada < hoje){
-        alert('Não é possível agendar em datas anteriores ao dia atual.')
+async function atualizarHorariosCliente() {
+    const consulta = ++consultaHorariosAtual
+    const data = inputData.value
+    const idServico = selectServico.value
+    if (!data || !idServico) {
+        selectHorario.disabled = false
+        selectHorario.innerHTML = '<option value="">Escolha o serviço e a data primeiro</option>'
+        return
+    }
+    if (data < new Date().toLocaleDateString('sv-SE', {timeZone:'America/Sao_Paulo'})) {
         inputData.value = ''
-        selectHorario.innerHTML = '<option value="">Escolha uma data primeiro</option>'
+        selectHorario.innerHTML = '<option value="">Escolha uma data a partir de hoje</option>'
         return
     }
-
-    if (!dataSelecionada) {
-        return
+    selectHorario.disabled = true
+    selectHorario.innerHTML = '<option value="">Buscando horários…</option>'
+    try {
+        const resposta = await requisicaoAPI(`${API_HORARIOS}/disponiveis?${new URLSearchParams({data, idServico})}`)
+        if (!resposta.ok) throw new Error('Não foi possível consultar horários.')
+        const dados = await resposta.json()
+        if (consulta !== consultaHorariosAtual) return
+        const horarios = dados.horariosDisponiveis.filter(horario => !proximoServico || data !== proximoServico.data || minutosHorario(horario) >= proximoServico.termino)
+        selectHorario.innerHTML = '<option value="">Selecione um horário</option>'
+        if (!horarios.length) {
+            selectHorario.innerHTML = '<option value="">Nenhum horário disponível</option>'
+            if (proximoServico) mostrarProximoServico('Não rolou encaixe nesse dia. Escolha outra data — seu primeiro horário continua garantido!')
+            return
+        }
+        horarios.forEach(horario => {
+            const opcao = document.createElement('option')
+            opcao.value = horario
+            opcao.textContent = horario
+            selectHorario.appendChild(opcao)
+        })
+        if (proximoServico) {
+            selectHorario.value = horarios[0]
+            mostrarProximoServico(`Sugestão: ${horarios[0]} em ${data.split('-').reverse().join('/')}. Confira o serviço e confirme só se quiser — a primeira reserva já está garantida.`)
+        }
+        selectHorario.dispatchEvent(new Event('change'))
+    } catch (erro) {
+        if (consulta !== consultaHorariosAtual) return
+        selectHorario.innerHTML = '<option value="">Não foi possível buscar. Tente novamente.</option>'
+    } finally {
+        if (consulta === consultaHorariosAtual) selectHorario.disabled = false
     }
-
-    const resposta = await fetch(`${API_HORARIOS}/disponiveis?data=${dataSelecionada}`)
-    const dados = await resposta.json()
-
-    selectHorario.innerHTML = ''
-
-    if (dados.horariosDisponiveis.length === 0) {
-        selectHorario.innerHTML = '<option value="">Nenhum horário disponível</option>'
-        return
-    }
-
-    selectHorario.innerHTML = '<option value="">Selecione um horário</option>'
-
-    dados.horariosDisponiveis.forEach(function (horario) {
-        const option = document.createElement('option')
-
-        option.value = horario
-        option.textContent = horario
-
-        selectHorario.appendChild(option)
-    })
-})
+}
+inputData.addEventListener('change', atualizarHorariosCliente)
+selectServico.addEventListener('change', atualizarHorariosCliente)
 
 formAgendamento.addEventListener('submit', async function (event) {
     event.preventDefault()
-
-    const agendamento = {
-        idCliente: clienteLogado.id,
-        idServico: Number(selectServico.value),
-        data: inputData.value,
-        horario: selectHorario.value
-    }
-
+    if (confirmandoReserva) return
+    const agendamento = {idCliente: clienteLogado.id, idServico: Number(selectServico.value), data: inputData.value, horario: selectHorario.value}
     if (!agendamento.idServico || !agendamento.data || !agendamento.horario) {
         alert('Preencha serviço, data e horário.')
         return
     }
-
-    const resposta = await fetch(API_AGENDAMENTOS, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(agendamento)
-    })
-
-    const dados = await resposta.json()
-
-    if (resposta.ok) {
-        alert('Agendamento confirmado com sucesso 💈')
-
+    const botao = formAgendamento.querySelector('button[type="submit"]')
+    const textoBotao = botao.textContent
+    confirmandoReserva = true
+    formAgendamento.inert = true
+    formAgendamento.setAttribute('aria-busy', 'true')
+    botao.disabled = true
+    botao.textContent = 'Confirmando…'
+    try {
+        const resposta = await requisicaoAPI(API_AGENDAMENTOS, {method: 'POST',
+            headers: {'Content-Type': 'application/json', Authorization: `Bearer ${tokenCliente}`}, body: JSON.stringify(agendamento)})
+        const dados = await resposta.json()
+        if (!resposta.ok) {
+            alert(dados.message)
+            await atualizarHorariosCliente()
+            return
+        }
+        // Cada confirmação é independente: nenhuma reserva extra é criada sem novo envio.
+        proximoServico = null
+        mostrarProximoServico('')
+        ++consultaHorariosAtual
         formAgendamento.reset()
+        selectHorario.disabled = false
         selectHorario.innerHTML = '<option value="">Escolha uma data primeiro</option>'
-    
-        carregarMeusAgendamentos()
-    
-    } else {
-        alert(dados.message)
+        await carregarMeusAgendamentos()
+        oferecerOutroServico(dados.agendamento)
+    } catch (erro) {
+        alert('Não deu para confirmar agora. Confira Meus Agendamentos antes de tentar novamente.')
+    } finally {
+        confirmandoReserva = false
+        formAgendamento.inert = false
+        formAgendamento.removeAttribute('aria-busy')
+        botao.disabled = false
+        botao.textContent = textoBotao
     }
 })
 
 async function carregarMeusAgendamentos(){
     try {
-        const resposta = await fetch(API_AGENDAMENTOS)
+        const resposta = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenCliente}`}})
         const dados = await resposta.json()
 
         listaMeusAgendamentos.innerHTML = ''
@@ -332,37 +386,33 @@ async function carregarMeusAgendamentos(){
             const horarioAgendamento = agendamento.horario || 'Horário não informado'
             const statusAgendamento = agendamento.statusAgendamento || 'sem status'
 
+            const confirmado = statusAgendamento === 'confirmado'
+            const dataLegivel = /^\d{4}-\d{2}-\d{2}$/.test(dataAgendamento)
+                ? new Date(`${dataAgendamento}T12:00:00`).toLocaleDateString('pt-BR', {day: '2-digit', month: 'short', weekday: 'short'})
+                : dataAgendamento
+            item.classList.toggle('agendamento-cancelado', statusAgendamento === 'cancelado')
             item.innerHTML = `
-            <div>
-                <strong>${nomeServico}</strong>
-        
-                <p>Data: ${dataAgendamento}</p>
-        
-                <p>Horário: ${horarioAgendamento}</p>
-            </div>
-        
-            <div>
-        
-                <span class="status-agendamento">
-                    ${agendamento.statusAgendamento}
-                </span>
-        
-                ${
-                    agendamento.statusAgendamento !== 'cancelado'
-                    ? `
-                        <button onclick="cancelarMeuAgendamento(${agendamento.id})">
-                            Cancelar
+                <div class="reserva-detalhes">
+                    <span class="status-agendamento ${confirmado ? 'reserva-confirmada' : 'reserva-inativa'}">
+                        ${confirmado ? 'Tá marcado!' : statusAgendamento === 'cancelado' ? 'Foi cancelado' : 'Em análise'}
+                    </span>
+                    <strong>${escaparHTML(nomeServico)}</strong>
+                    <div class="reserva-quando">
+                        <span>📅 ${escaparHTML(dataLegivel)}</span>
+                        <span>🕒 ${escaparHTML(horarioAgendamento)}</span>
+                    </div>
+                    <p class="reserva-recado">${confirmado ? 'Seu estilo já tem hora marcada. Te esperamos!' : 'Quando quiser, é só marcar de novo.'}</p>
+                </div>
+                ${confirmado ? `
+                    <div class="reserva-acoes">
+                        <button class="btn-remarcar" aria-label="Reagendar ${escaparHTML(nomeServico)}" onclick="abrirReagendamento(${agendamento.id})">
+                            <span>Bora remarcar?</span><small>Trocar data/horário</small>
                         </button>
-        
-                        <button onclick="abrirReagendamento(${agendamento.id})">
-                            Reagendar
+                        <button class="btn-cancelar-reserva" aria-label="Cancelar ${escaparHTML(nomeServico)}" onclick="cancelarMeuAgendamento(${agendamento.id})">
+                            <span>Vai Ramelar?</span><small>Cancelar agendamento</small>
                         </button>
-                    `
-                    : ''
-                }
-        
-            </div>
-        `
+                    </div>` : ''}
+            `
 
             listaMeusAgendamentos.appendChild(item)
         })
@@ -373,7 +423,18 @@ async function carregarMeusAgendamentos(){
     }
 }
 
+// Mesmo fluxo de sessão e agenda para login tradicional e Google.
+window.addEventListener('cliente-autenticado-google', event => {
+    tokenCliente = event.detail.token
+    clienteLogado = event.detail.cliente
+    localStorage.setItem('tokenCliente', tokenCliente)
+    localStorage.setItem('clienteLogado', JSON.stringify(clienteLogado))
+    verificarClienteLogado()
+})
+
 btnSairCliente.addEventListener('click', function () {
+    window.google?.accounts?.id?.disableAutoSelect()
+
     localStorage.removeItem('clienteLogado')
     localStorage.removeItem('tokenCliente')
 
@@ -383,15 +444,16 @@ btnSairCliente.addEventListener('click', function () {
     location.reload()
 })
 window.cancelarMeuAgendamento = async function(id){
-    const confirmar = confirm('Tem certeza que deseja cancelar este agendamento?')
+    const confirmar = confirm('Vai ramelar mesmo? Seu agendamento será cancelado e o horário ficará livre para outra pessoa.')
 
     if(!confirmar){
         return
     }
 
     try {
-        const resposta = await fetch(`${API_AGENDAMENTOS}/${id}/cancelar`, {
-            method: 'PUT'
+        const resposta = await requisicaoAPI(`${API_AGENDAMENTOS}/${id}/cancelar`, {
+            method: 'PUT',
+            headers: {Authorization: `Bearer ${tokenCliente}`}
         })
 
         const dados = await resposta.json()
@@ -414,6 +476,7 @@ window.cancelarMeuAgendamento = async function(id){
     }
 }
 window.abrirReagendamento = function(id){
+    carregarDatasDisponiveis()
     inputIdAgendamentoReagendar.value = id
 
     areaReagendar.style.display = 'flex'
@@ -444,7 +507,7 @@ inputNovaData.addEventListener('change', async function(){
         return
     }
 
-    const resposta = await fetch(`${API_HORARIOS}/disponiveis?data=${dataSelecionada}`)
+    const resposta = await requisicaoAPI(`${API_HORARIOS}/disponiveis?${new URLSearchParams({data: dataSelecionada, idAgendamento: inputIdAgendamentoReagendar.value})}`, {headers: {Authorization: `Bearer ${tokenCliente}`}})
     const dados = await resposta.json()
 
     selectNovoHorario.innerHTML = ''
@@ -487,10 +550,11 @@ formReagendar.addEventListener('submit', async function(event){
     }
 
     try{
-        const resposta = await fetch(`${API_AGENDAMENTOS}/${idAgendamento}/reagendar`, {
+        const resposta = await requisicaoAPI(`${API_AGENDAMENTOS}/${idAgendamento}/reagendar`, {
             method: 'PUT',
             headers: {
-                'Content-Type': 'application/json'
+                'Content-Type': 'application/json',
+                Authorization: `Bearer ${tokenCliente}`
             },
             body: JSON.stringify(dadosReagendamento)
         })
@@ -529,5 +593,5 @@ function configurarDataMinima(){
     const hoje = new Date().toLocaleDateString('sv-SE')
 
     inputData.min = hoje
-    inputNovaData.min = hoje
+    if (inputNovaData.tagName === 'INPUT') inputNovaData.min = hoje
 }

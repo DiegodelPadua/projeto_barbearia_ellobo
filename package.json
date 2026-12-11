@@ -3,14 +3,22 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "start": "node backEnd/app.js",
+    "postinstall": "npm ci --prefix backEnd --omit=dev",
+    "test": "npm test --prefix backEnd",
+    "importar-json": "node backEnd/scripts/importar-json.js"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "cors": "^2.8.6",
-    "express": "^5.2.1"
+    "express": "^5.3.0"
+  },
+  "engines": {
+    "node": ">=22 <25"
+  },
+  "overrides": {
+    "qs": "^6.17.2"
   }
 }
