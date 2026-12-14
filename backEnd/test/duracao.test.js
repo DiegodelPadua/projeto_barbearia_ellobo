@@ -50,3 +50,13 @@ test('expediente específico substitui horas daquele dia, mas não ignora bloque
     assert.deepEqual(livres,['12:00','14:00'])
     assert.deepEqual(calcular(data,trabalho,[{data,diaInteiro:true}],[],30,undefined,extra).horariosDisponiveis,[])
 })
+
+test('combos de 40/45 minutos exigem todo o período consecutivo, inclusive fora da grade', () => {
+    for (const duracao of [40,45]) {
+        assert.ok(!horarios(duracao,[reserva(1,'10:30',30)]).includes('10:00'))
+        assert.ok(horarios(duracao,[reserva(1,'10:00',duracao)]).includes(duracao===40?'10:40':'10:45'))
+        assert.ok(!horarios(duracao,[],[{data,horarioInicio:'10:35',horarioFim:'11:00'}]).includes('10:00'))
+        assert.ok(!horarios(duracao).includes('17:30'))
+        assert.ok(horarios(duracao).includes('17:00'))
+    }
+})

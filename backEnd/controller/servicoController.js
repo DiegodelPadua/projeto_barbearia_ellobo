@@ -50,6 +50,7 @@ const criarServico = async function (request, response) {
 }
 
 const atualizarServico = async function (request, response) {
+    if (require('../model/combos').ehCombo(request.params.id)) return response.status(409).json({message: 'Os combos têm duração fixa e preço calculado pelos serviços. Edite os valores dos serviços individuais.'})
     const id = request.params.id
     const { nome, preco, duracao } = request.body
     if (duracao !== undefined && (!['number', 'string'].includes(typeof duracao) || !require('../model/disponibilidade').duracaoValida(duracao))) {
@@ -86,6 +87,7 @@ const atualizarServico = async function (request, response) {
 }
 
 const deletarServico = async function (request, response) {
+    if (require('../model/combos').ehCombo(request.params.id)) return response.status(409).json({message: 'Os combos têm duração fixa e preço calculado pelos serviços. Edite os valores dos serviços individuais.'})
     const id = request.params.id
 
     const resultado = await servicoDAO.deleteServico(id)

@@ -239,7 +239,8 @@ async function carregarServicos() {
         const option = document.createElement('option')
 
         option.value = servico.id
-        option.textContent = `${servico.nome} · ${Number(servico.preco).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'})}`
+        option.textContent = `${servico.nome} · ${Number(servico.preco).toLocaleString('pt-BR', {style: 'currency', currency: 'BRL'})}${servico.tipo === 'combo' ? ` · ${servico.duracao} min` : ''}`
+        if (servico.tipo === 'combo') option.dataset.comboDuracao = servico.duracao
 
         selectServico.appendChild(option)
     })
@@ -314,7 +315,19 @@ async function atualizarHorariosCliente() {
     }
 }
 inputData.addEventListener('change', atualizarHorariosCliente)
-selectServico.addEventListener('change', atualizarHorariosCliente)
+formAgendamento.addEventListener('reset', () => {
+    const aviso = document.getElementById('aviso-combo')
+    if (aviso) aviso.hidden = true
+})
+selectServico.addEventListener('change', () => {
+    const aviso = document.getElementById('aviso-combo')
+    const duracao = selectServico.selectedOptions[0]?.dataset.comboDuracao
+    if (aviso) {
+        aviso.hidden = !duracao
+        aviso.textContent = duracao ? `Bora fechar o visual! São ${duracao} minutos seguidos. O valor é a soma dos serviços e só mostramos horários em que o combo inteiro cabe.` : ''
+    }
+    atualizarHorariosCliente()
+})
 
 formAgendamento.addEventListener('submit', async function (event) {
     event.preventDefault()

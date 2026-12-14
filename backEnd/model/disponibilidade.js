@@ -48,7 +48,7 @@ async function consultar(data, ignorarId, opcoes = {}) {
     let duracao = opcoes.duracao
     if (opcoes.idServico !== undefined) {
         if (!Number.isSafeInteger(Number(opcoes.idServico)) || Number(opcoes.idServico) < 1) throw Object.assign(new Error('Serviço inválido.'), {status: 400})
-        const servico = await store.buscar('servicos', opcoes.idServico, conexao)
+        const servico = await require('./servicoDAO').buscarServico(opcoes.idServico, conexao)
         if (!servico) throw Object.assign(new Error('Serviço não encontrado.'), {status: 404})
         if (!duracaoValida(servico.duracao)) throw Object.assign(new Error('Duração inválida.'), {status: 400})
         duracao = servico.duracao

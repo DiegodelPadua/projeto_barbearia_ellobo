@@ -384,4 +384,52 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
         assert.ok(clientes.every(c=>!('senha' in c)))
     })
 
+    await t.test('combos somam preços no servidor e protegem todo o atendimento na reserva e no reagendamento', async () => {
+        async function componente(nome,preco) {
+            const existente=(await req(a,'/servicos')).body.servicos.find(s=>s.nome===nome)
+            return existente || (await req(a,'/servicos','POST',{nome,preco,duracao:30},admin)).body.servico
+        }
+        const corte=await componente('Corte Simples',50),barba=await componente('Barba',45),sobrancelha=await componente('Sobrancelha',15)
+        const listar=async()=>(await req(a,'/servicos')).body.servicos.filter(s=>s.tipo==='combo')
+        let combos=await listar()
+        assert.equal(combos.length,2)
+        const simples=combos.find(s=>s.duracao===40),completo=combos.find(s=>s.duracao===45)
+        assert.equal(simples.preco,Number(corte.preco)+Number(barba.preco))
+        assert.equal(completo.preco,simples.preco+Number(sobrancelha.preco))
+        for(const metodo of ['PUT','DELETE']) assert.equal((await req(a,`/servicos/${simples.id}`,metodo,{preco:1,duracao:1},admin)).code,409)
+        const data='2027-02-15'
+        assert.equal((await req(a,`/expedientes/${data}`,'PUT',{inicio:'09:00',fim:'18:00',intervalo:30},admin)).code,200)
+        const marcar=(servidor,horario,idServico)=>req(servidor,'/agendamentos','POST',{data,horario,idServico,preco:1,duracao:1},token)
+        assert.equal((await marcar(a,'10:30',barba.id)).code,201)
+        for(const combo of combos) {
+            const livres=(await req(a,`/horarios/disponiveis?data=${data}&idServico=${combo.id}`)).body.horariosDisponiveis
+            assert.ok(!livres.includes('10:00'))
+            assert.equal((await marcar(a,'10:00',combo.id)).code,409)
+            assert.equal((await marcar(a,'17:30',combo.id)).code,409)
+        }
+        const reserva=await marcar(a,'11:00',simples.id)
+        assert.equal(reserva.code,201)
+        assert.equal(reserva.body.agendamento.servico.duracao,40)
+        assert.equal(reserva.body.agendamento.servico.preco,simples.preco)
+        const livres=(await req(b,`/horarios/disponiveis?data=${data}&idServico=${barba.id}`)).body.horariosDisponiveis
+        assert.ok(!livres.includes('11:30'));assert.ok(livres.includes('11:40'))
+        assert.equal((await marcar(b,'11:30',barba.id)).code,409)
+        assert.equal((await marcar(b,'11:40',completo.id)).code,201)
+        assert.equal((await req(a,`/agendamentos/${reserva.body.agendamento.id}/reagendar`,'PUT',{data,horario:'10:00'},token)).code,409)
+        assert.equal((await req(a,'/bloqueios','POST',{data,horarioInicio:'13:35',horarioFim:'14:00',diaInteiro:false},admin)).code,201)
+        assert.equal((await marcar(a,'13:00',completo.id)).code,409)
+        const concorrentes=await Promise.all([marcar(a,'15:00',completo.id),marcar(b,'15:30',barba.id)])
+        assert.deepEqual(concorrentes.map(r=>r.code).sort(),[201,409])
+        assert.equal((await req(a,`/servicos/${corte.id}`,'PUT',{preco:60.25},admin)).code,200)
+        combos=await listar()
+        assert.equal(combos.find(s=>s.id===simples.id).preco,60.25+Number(barba.preco))
+        assert.equal((await req(a,'/agendamentos','GET',undefined,token)).body.agendamentos.find(s=>s.id===reserva.body.agendamento.id).servico.preco,simples.preco)
+        const saiu=new Promise(resolve=>a.processo.once('exit',resolve));a.processo.kill();await saiu;a=await iniciar()
+        assert.equal((await listar()).find(s=>s.id===simples.id).duracao,40)
+        assert.equal((await req(a,`/servicos/${barba.id}`,'DELETE',undefined,admin)).code,200)
+        assert.equal((await listar()).length,0)
+        assert.equal((await marcar(a,'16:00',simples.id)).code,404)
+        assert.ok((await req(a,'/agendamentos','GET',undefined,token)).body.agendamentos.some(s=>s.id===reserva.body.agendamento.id))
+    })
+
 })

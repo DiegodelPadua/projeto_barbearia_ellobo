@@ -391,13 +391,14 @@ async function requisicaoAPI(url, opcoes = {}) {
                     </div>
 
                     <div class="acoes-servico">
+                        ${servico.tipo === 'combo' ? '<span>Combo automático<br>Preço: soma dos serviços</span>' : `
                         <button class="btn-editar" onclick="editarServico(${servico.id})">
                             Editar
                         </button>
 
                         <button class="btn-deletar" onclick="deletarServico(${servico.id})">
                             Excluir
-                        </button>
+                        </button>`}
                     </div>
                 `
 

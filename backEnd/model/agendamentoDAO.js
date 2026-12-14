@@ -13,7 +13,7 @@ module.exports = {
     selectAgendamentos: () => store.listar('agendamentos'),
     insertAgendamento: (registro, opcoes = {}) => gravar(() => store.transacao(async conexao => {
         await store.travarAgenda(conexao)
-        const servico = await store.buscar('servicos', registro.servico.id, conexao)
+        const servico = await require('./servicoDAO').buscarServico(registro.servico.id, conexao)
         if (!servico || !require('./disponibilidade').duracaoValida(servico.duracao)) return 'conflito'
         const livre = await require('./disponibilidade').consultar(registro.data, undefined, {duracao: servico.duracao, conexao, ignorarJanela:opcoes.ignorarJanela === true})
         if (!livre.horariosDisponiveis.includes(registro.horario)) return 'conflito'
