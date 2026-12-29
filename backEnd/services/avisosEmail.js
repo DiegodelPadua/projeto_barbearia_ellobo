@@ -128,4 +128,4 @@ function iniciar() {
     console.log('Confirmações por email ativadas.')
 }
 
-module.exports = {criarTabela, enfileirar, processarUm, iniciar, configuracao}
+module.exports = {criarTabela, enfileirar, processarUm, iniciar, configuracao, emailValido}

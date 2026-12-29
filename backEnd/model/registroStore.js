@@ -113,6 +113,7 @@ async function inicializar() {
     await require('./googleDAO').inicializar()
     await require('../services/avisosEmail').criarTabela()
     await require('../services/senhas').inicializar()
+    await require('../services/lembretesEmail').criarTabela()
     await transacao(async conexao => {
         const [estado] = await conexao.execute("SELECT valor FROM el_lobo_meta WHERE chave = 'inicializado' FOR UPDATE")
         if (estado[0].valor !== 'sim') {

@@ -487,4 +487,13 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
 
     })
 
+    await t.test('lembretes: 30 minutos, destinatário, concorrência, cancelamento, remarcação e tentativas',async()=>{
+        await new Promise((resolve,reject)=>{
+            const helper=spawn(process.execPath,['test/lembretes-fila-helper.cjs'],{cwd:path.join(__dirname,'..'),
+                env:{...ambiente,EMAIL_ENABLED:'true',SMTP_HOST:'127.0.0.1',SMTP_PORT:'465',SMTP_USER:'envio@example.test',SMTP_PASS:'teste-local',EMAIL_ADMIN_TO:'admin@example.test'},stdio:['ignore','pipe','pipe']})
+            let saida='';helper.stdout.on('data',d=>saida+=d);helper.stderr.on('data',d=>saida+=d)
+            helper.once('error',reject);helper.once('exit',codigo=>codigo===0&&saida.includes('lembretes-fila-ok')?resolve():reject(new Error(saida)))
+        })
+    })
+
 })
