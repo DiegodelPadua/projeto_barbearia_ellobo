@@ -11,6 +11,8 @@ router.get(
     clienteController.listarClientes
 )
 
+router.post('/presencial', autenticacao.validarTokenAdmin, clienteController.cadastroPresencial)
+
 router.post('/cadastro', clienteController.criarConta)
 
 router.post('/login', clienteController.loginCliente)

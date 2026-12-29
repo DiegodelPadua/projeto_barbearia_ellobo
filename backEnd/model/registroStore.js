@@ -9,7 +9,7 @@ function campos(tipo, registro) {
     conferirTipo(tipo)
     if (!Number.isSafeInteger(registro.id) || registro.id < 1) throw new Error('ID inválido.')
     // Índices SQL protegem a unicidade mesmo com várias instâncias da aplicação.
-    const email = tipo === 'clientes' ? registro.email.trim().toLowerCase() : null
+    const email = tipo === 'clientes' && typeof registro.email === 'string' && registro.email.trim() ? registro.email.trim().toLowerCase() : null
     const reserva = tipo === 'agendamentos' && registro.statusAgendamento === 'confirmado'
         ? `${registro.data} ${registro.horario}` : null
     return [tipo, registro.id, JSON.stringify(registro), email, reserva]

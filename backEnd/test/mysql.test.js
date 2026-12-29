@@ -92,7 +92,7 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
     })
     await t.test('todas as rotas administrativas recusam visitantes e clientes', async () => {
         const rotas = [
-            ['GET', '/clientes'], ['GET', '/colaboradores'], ['GET', '/bloqueios'],
+            ['POST','/clientes/presencial'],['GET','/faturamento'],['GET','/faturamento/resumo'],['GET', '/clientes'], ['GET', '/colaboradores'], ['GET', '/bloqueios'],
             ['GET', '/expedientes'], ['PUT', '/expedientes/2027-02-07'], ['DELETE', '/expedientes/2027-02-07'],
             ['GET', '/configuracao-agenda'], ['PUT', '/configuracao-agenda'],
             ['GET', '/curso/admin'], ['PUT', '/curso/admin/configuracao'], ['PUT', '/curso/admin/interesses/1'], ['DELETE', '/curso/admin/interesses/1'],
@@ -494,6 +494,39 @@ test('MySQL: fluxos HTTP, concorrência e persistência entre processos', {skip:
             let saida='';helper.stdout.on('data',d=>saida+=d);helper.stderr.on('data',d=>saida+=d)
             helper.once('error',reject);helper.once('exit',codigo=>codigo===0&&saida.includes('lembretes-fila-ok')?resolve():reject(new Error(saida)))
         })
+    })
+
+    await t.test('administrador cadastra cliente sem senha e agenda pela disponibilidade; faturamento usa reservas confirmadas',async()=>{
+        const presencial=await req(a,'/clientes/presencial','POST',{nome:'Cliente de balcão',tipo:'admin',senha:'nao-deve-ser-criada'},admin)
+        assert.equal(presencial.code,201);assert.equal(presencial.body.cliente.email,null)
+        assert.equal(presencial.body.token,undefined);assert.equal(presencial.body.cliente.senha,undefined)
+        assert.equal((await req(a,'/clientes/presencial','POST',{nome:'Outro sem email'},admin)).code,201)
+        assert.equal((await req(a,'/clientes/presencial','POST',{nome:'Cliente com email',email:'balcao@example.test',telefone:'(11) 98765-4321'},admin)).code,201)
+        const repetido=await req(a,'/clientes/presencial','POST',{nome:'Não sobrescrever',email:'BALCAO@example.test'},admin)
+        assert.equal(repetido.code,200);assert.equal(repetido.body.existente,true);assert.equal(repetido.body.cliente.nome,'Cliente com email')
+        assert.equal((await req(a,'/clientes/presencial','POST',{nome:'Inválido',email:'nao-email'},admin)).code,400)
+        assert.equal((await req(a,'/clientes/presencial','POST',{nome:'Inválido',telefone:'123'},admin)).code,400)
+        const servico=(await req(a,'/servicos','POST',{nome:'Serviço financeiro',preco:37.25,duracao:45},admin)).body.servico
+        const data='2030-03-10'
+        assert.equal((await req(a,`/expedientes/${data}`,'PUT',{inicio:'14:00',fim:'16:00',intervalo:30},admin)).code,200)
+        const marcar=(horario,idCliente)=>req(a,'/agendamentos','POST',{idCliente,idServico:servico.id,data,horario},admin)
+        const primeiro=await marcar('14:00',presencial.body.cliente.id)
+        assert.equal(primeiro.code,201)
+        assert.equal((await marcar('14:30',repetido.body.cliente.id)).code,409)
+        const segundo=await marcar('15:00',repetido.body.cliente.id);assert.equal(segundo.code,201)
+        assert.equal((await req(a,`/servicos/${servico.id}`,'PUT',{preco:99.9},admin)).code,200)
+        const consultar=()=>req(a,`/faturamento?inicio=${data}&fim=${data}`,'GET',undefined,admin)
+        const financeiro=await consultar()
+        assert.equal(financeiro.code,200);assert.equal(financeiro.body.total,74.5);assert.equal(financeiro.body.quantidade,2)
+        assert.equal(financeiro.headers.get('cache-control'),'no-store')
+        assert.ok(!JSON.stringify(financeiro.body).includes('balcao@example.test'))
+        assert.equal((await req(a,`/agendamentos/${segundo.body.agendamento.id}/cancelar`,'PUT',undefined,admin)).code,200)
+        assert.equal((await consultar()).body.total,37.25)
+        const anual=await req(a,'/faturamento?inicio=2030-01-01&fim=2030-12-31','GET',undefined,admin)
+        assert.equal(anual.body.total,37.25);assert.equal(anual.body.porMes[0].periodo,'2030-03')
+        assert.equal((await req(a,'/faturamento?inicio=2030-12-31&fim=2030-01-01','GET',undefined,admin)).code,400)
+        assert.equal((await req(a,'/faturamento/resumo','GET',undefined,admin)).code,200)
+        assert.ok((await req(b,'/clientes','GET',undefined,admin)).body.clientes.some(c=>c.id===presencial.body.cliente.id))
     })
 
 })

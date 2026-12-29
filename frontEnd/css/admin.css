@@ -154,3 +154,26 @@ button.dia-calendario:hover{background:#23211a;border-color:#ad923a}
 @media(max-width:760px){.curso-resumo{grid-template-columns:repeat(2,minmax(0,1fr))}.lista-interessados-curso{grid-template-columns:minmax(0,1fr)}.curso-config{align-items:stretch}.curso-config>button{width:100%}}
 
 .curso-resumo .dashboard-card:nth-child(n){grid-column:auto}
+
+/* Agendamento pelo painel e consultas de faturamento. */
+.agendar-cliente-admin {margin-bottom:20px}
+.dialog-operacao {width:calc(100% - 24px);max-width:560px;max-height:90dvh;overflow:auto;margin:auto;padding:24px;border:1px solid var(--dourado);border-radius:18px;background:var(--painel);color:var(--texto)}
+.dialog-operacao::backdrop {background:rgba(0,0,0,.82)}
+.dialog-operacao form,.campos-operacao {display:grid;gap:16px;min-width:0}
+.dialog-operacao h2 {color:var(--dourado);font-size:25px;line-height:1.25}
+.dialog-operacao p {color:var(--suave);font-size:14px;line-height:1.5;overflow-wrap:anywhere}
+.dialog-operacao label,.filtros-financeiro label,.agrupar-financeiro {display:grid;gap:7px;min-width:0;color:var(--suave);font-size:14px}
+.dialog-operacao [hidden] {display:none}
+.dupla-operacao {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.botao-secundario {background:transparent;border:1px solid #777;color:var(--texto)}
+.atalhos-financeiro {display:flex;flex-wrap:wrap;gap:8px;margin-bottom:20px}
+.filtros-financeiro {display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) auto;align-items:end;gap:12px;margin-bottom:18px}
+.filtro-anual {grid-template-columns:minmax(100px,180px) auto;justify-content:start}
+.financeiro-resumo {margin:20px 0}
+.agrupar-financeiro {max-width:260px;margin-bottom:20px}
+.financeiro-resultados {display:grid;gap:12px}
+.financeiro-linha {display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:16px;border:1px solid var(--borda);border-radius:12px;background:var(--fundo);min-width:0}
+.financeiro-linha strong {color:var(--dourado)}
+#financeiro-status,#presencial-status {line-height:1.5;overflow-wrap:anywhere}
+button:disabled {opacity:.55;cursor:not-allowed}
+@media(max-width:540px) {.dialog-operacao {padding:20px 16px}.dupla-operacao,.filtros-financeiro {grid-template-columns:minmax(0,1fr)}.filtros-financeiro button {width:100%}.financeiro-linha {align-items:flex-start;flex-direction:column}}

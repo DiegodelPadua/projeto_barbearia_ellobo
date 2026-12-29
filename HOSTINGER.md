@@ -277,3 +277,21 @@ Travas e concessão de dois minutos permitem várias instâncias e retomada apó
 A ativação usa EMAIL_ENABLED=true e os mesmos SMTP_HOST/PORT/USER/PASS/EMAIL_ADMIN_TO já configurados, sem novas variáveis ou serviços pagos. O processo Node.js precisa permanecer em execução. Se houver indisponibilidade, a retomada envia o aviso somente enquanto o atendimento ainda estiver por começar; não dispara lembretes de atendimentos passados. A verificação periódica e o provedor de email podem introduzir atraso, portanto 30 minutos é o momento previsto de disparo, não uma garantia do minuto de chegada à caixa postal.
 
 Validação: 45 testes aprovados em MySQL isolado, incluindo fuso/virada do dia, limite exato dos 30 minutos, reservas em cima da hora, destinatário atualizado, SMTP desativado, idempotência, duas instâncias, falha/tentativa, interrupção, cancelamento, exclusão, remarcação, reativação e atendimento expirado. Os testes usam SMTP simulado e não enviam emails reais. Após implantar, manter SMTP ativo e conferir a entrega de um atendimento de teste futuro.
+
+## Agendamento pelo administrador e cadastro presencial
+
+Em Agendamentos, consultar uma data e tocar em “Agendar aqui” num horário livre abre a reserva com data/horário preenchidos. “+ Agendar cliente” também abre o formulário. O administrador escolhe um cliente existente com busca por nome/telefone ou cadastra quem chegou agora. Nome é obrigatório; WhatsApp com DDD e email são opcionais. Nenhuma senha fictícia, email inventado ou sessão de cliente é criada. O cadastro sem email usa NULL no índice de unicidade, permitindo vários clientes presenciais sem endereço.
+
+A API POST /clientes/presencial é exclusiva de administradores. Um email já cadastrado identifica o cadastro existente, sem sobrescrever nome/telefone; o painel exige conferir a seleção e confirmar novamente. O cliente pode definir sua senha posteriormente por recuperação de email, caso tenha informado endereço válido. Um cadastro sem senha precisa definir a senha pelo email antes de vincular Google. Cadastro presencial não concede perfil administrativo.
+
+A consulta de horários usa o serviço escolhido e JWT administrativo, respeita duração completa, combos, bloqueios e expediente; o administrador mantém a possibilidade de consultar fora da janela pública. A confirmação usa a mesma transação/trava das reservas comuns. Um conflito mantém o cliente recém-cadastrado selecionado para escolher outro horário, evitando recriá-lo no reenvio. Ao concluir, o painel abre a agenda do dia e atualiza os indicadores. Emails de confirmação/lembrete usam o cadastro fornecido; se não houver email, nenhum destinatário fictício é usado.
+
+## Faturamento por período
+
+O responsável escolheu somar agendamentos confirmados. Não representa confirmação de pagamento: inclui reservas futuras dentro do período, exclui cancelados e usa o preço registrado na reserva, sem substituir por alterações posteriores no catálogo. Soma e agrupamentos são calculados em centavos no servidor.
+
+Os cards do painel mostram dia, semana (segunda a domingo) e mês atuais no fuso America/Sao_Paulo. O card Faturamento abre filtros inclusivos de data inicial/final, atalhos Hoje/Esta semana/Este mês/Este ano e consulta de qualquer ano completo pelo número do ano. Mostra total, quantidade de confirmados, valor médio e resumo por mês ou por dia. Agrupamentos listam períodos com reservas; intervalos vazios são apresentados explicitamente.
+
+GET /faturamento e GET /faturamento/resumo exigem administrador e não são armazenados em cache. O relatório retorna somente valores agregados, sem nomes/emails de clientes. Visitantes e clientes comuns não acessam faturamento nem cadastro presencial. Nenhuma tabela ou variável nova é necessária. A declaração duplicada antiga do dashboard foi substituída por uma única função, com valores financeiros fornecidos pelo backend.
+
+Validação: 48 testes aprovados, incluindo autorização, cadastro com contatos opcionais, email repetido, conflito por duração, preço histórico, cancelamentos, intervalo inclusivo, agrupamentos, centavos, virada do ano e semana/fuso. Playwright verificou os fluxos de reserva presencial e filtros financeiros em 320/375/768/1440px, sem rolagem horizontal e com tratamento de conflito sem duplicar cadastro. Nenhum cliente ou agendamento real foi criado pelos testes.

@@ -113,7 +113,25 @@ const listarClientes = async function (request, response) {
     })
 }
 
+const cadastroPresencial = async (request,response) => {
+    const {nome,email,telefone}=request.body || {}
+    const endereco=typeof email==='string'?email.trim().toLowerCase():''
+    const fone=typeof telefone==='string'?telefone.trim():''
+    if(typeof nome!=='string'||nome.trim().length<2||nome.trim().length>100||
+        (email!==undefined&&typeof email!=='string')||(telefone!==undefined&&typeof telefone!=='string')||
+        (endereco&&(!require('../services/avisosEmail').emailValido(endereco)||endereco.length>254))||
+        (fone&&!require('../services/loginGoogle').telefoneValido(fone))) return response.status(400).json({message:'Informe nome válido e, se preencher, email e telefone com DDD válidos.'})
+    const existente=endereco?await clienteDAO.buscarClientePorEmail(endereco):null
+    if(existente) return response.status(200).json({cliente:{id:existente.id,nome:existente.nome,email:existente.email,telefone:existente.telefone},existente:true})
+    const cliente={id:require('../config/id')(),nome:nome.trim(),email:endereco||null,
+        telefone:fone?require('../services/loginGoogle').telefoneValido(fone):'',cadastroPresencial:true,dataCadastro:new Date().toISOString()}
+    const resultado=await clienteDAO.insertCliente(cliente)
+    if(resultado==='duplicado') return response.status(409).json({message:'Este email já foi cadastrado. Busque o cliente na lista para usar o mesmo cadastro.'})
+    response.status(201).json({cliente})
+}
+
 module.exports = require('../middlewares/assincrono')({
+    cadastroPresencial,
     criarConta,
     loginCliente,
     listarClientes

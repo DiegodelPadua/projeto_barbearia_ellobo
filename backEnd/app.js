@@ -19,7 +19,7 @@ app.use((request, response, next) => {
     response.setHeader('X-Frame-Options', 'DENY')
     next()
 })
-app.use(['/clientes', '/colaboradores', '/agendamentos', '/bloqueios', '/expedientes', '/configuracao-agenda', '/curso'], (request, response, next) => {
+app.use(['/clientes', '/colaboradores', '/agendamentos', '/bloqueios', '/expedientes', '/configuracao-agenda', '/curso', '/faturamento'], (request, response, next) => {
     response.setHeader('Cache-Control', 'no-store')
     next()
 })
@@ -28,6 +28,7 @@ app.use(express.json({limit: '16kb'}))
 app.use(require('./middlewares/autenticacao').validarSessaoCliente)
 app.use('/recuperar-senha.html', (request,response,next)=>{response.setHeader('Cache-Control','no-store');response.setHeader('Referrer-Policy','no-referrer');next()})
 
+app.use('/faturamento',require('./routes/faturamentoRoutes'))
 app.use('/curso', require('./routes/cursoRoutes'))
 app.use('/servicos', servicoRoutes)
 app.use('/colaboradores', colaboradorRoutes)

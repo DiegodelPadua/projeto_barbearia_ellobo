@@ -25,7 +25,7 @@ async function entrar(identidade, dados) {
             const [existente] = await conexao.execute('SELECT google_sub FROM el_lobo_google WHERE cliente_id = ?', [cliente.id])
             if (existente.length) return {etapa: 'outra-conta', message: 'Este cadastro já está vinculado a outra conta Google. Entre com a conta original ou com sua senha.'}
             // Email de cadastro antigo não era verificado: exigir a senha evita vinculação automática insegura.
-            if (typeof dados.senha !== 'string' || !dados.senha) return {etapa: 'vincular', message: 'Você já tem cadastro! Confirme sua senha do EL LOBO uma vez para conectar o Google.'}
+            if (typeof dados.senha !== 'string' || !dados.senha) return {etapa: 'vincular', message: cliente.senha ? 'Você já tem cadastro! Confirme sua senha do EL LOBO uma vez para conectar o Google.' : 'Seu cadastro foi feito pela equipe. Use Esqueci minha senha para definir sua senha pelo email antes de conectar o Google.'}
             if (dados.senha.length > 72 || !cliente.senha || !await bcrypt.compare(dados.senha, cliente.senha)) {
                 return {etapa: 'vincular', senhaInvalida: true, message: 'Senha do EL LOBO incorreta. Tente novamente ou use o login com email.'}
             }

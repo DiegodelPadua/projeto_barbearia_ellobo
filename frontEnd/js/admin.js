@@ -127,7 +127,7 @@ async function requisicaoAPI(url, opcoes = {}) {
     const secoes = [
         [secaoClientes, btnClientes], [secaoServicos, btnGerenciarServicos],
         [secaoHorarios, btnGerenciarHorarios], [secaoBloqueios, btnGerenciarBloqueios],
-        [secaoAgendamentos, btnVerAgendamentos], [secaoAgendaMes, btnAgendaMes], [secaoCurso, btnCurso]
+        [secaoAgendamentos, btnVerAgendamentos], [secaoAgendaMes, btnAgendaMes], [secaoCurso, btnCurso], [document.getElementById('secao-faturamento'), document.getElementById('btn-faturamento')]
     ]
     secoes.forEach(([secao, botao]) => {
         botao.setAttribute('aria-controls', secao.id)
@@ -145,6 +145,19 @@ async function requisicaoAPI(url, opcoes = {}) {
             secaoAlvo.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'})
         }
     }
+
+    document.getElementById('btn-faturamento').addEventListener('click',()=>{
+        const secao=document.getElementById('secao-faturamento')
+        alternarSecao(secao)
+        if(!secao.classList.contains('escondido')) window.dispatchEvent(new Event('admin-financeiro-abrir'))
+    })
+    window.addEventListener('admin-agendamento-criado',event=>{
+        const data=event.detail.data
+        inputDataAgendamentoAdmin.value=data
+        if(secaoAgendamentos.classList.contains('escondido')) alternarSecao(secaoAgendamentos)
+        carregarTabelaAgendamentos(data)
+        carregarDashboard()
+    })
 
     const buscaClientes = document.getElementById('busca-clientes')
     const limparBuscaClientes = document.getElementById('limpar-busca-clientes')
@@ -940,101 +953,18 @@ async function requisicaoAPI(url, opcoes = {}) {
                         <span>-</span>
                     `
                 }
+                if(!agendamentoEncontrado) {
+                    const botao=document.createElement('button')
+                    botao.type='button';botao.textContent='Agendar aqui'
+                    botao.addEventListener('click',()=>window.abrirAgendamentoPresencial(data,horario))
+                    linha.lastElementChild.replaceWith(botao)
+                }
                 tabelaAgendamentos.appendChild(linha)
             })
     
         } catch (error) {
             alert('Erro ao carregar tabela de horários.')
             console.log(error)
-        }
-    }
-
-    async function carregarDashboard(){
-        try {
-            const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
-            const dadosAgendamentos = await respostaAgendamentos.json()
-
-            const respostaClientes = await requisicaoAPI(API_CLIENTES, {
-                headers: {
-                    'Authorization': `Bearer ${tokenAdmin}`
-                }
-            })
-            const dadosClientes = await respostaClientes.json()
-
-            const hoje = new Date()
-            const hojeFormatado = hoje.toLocaleDateString('sv-SE')
-
-            const inicioSemana = new Date(hoje)
-            inicioSemana.setDate(hoje.getDate() - hoje.getDay())
-
-            const anoAtual = hoje.getFullYear()
-            const mesAtual = hoje.getMonth()
-
-            const agendamentosConfirmados = dadosAgendamentos.agendamentos.filter(function(agendamento){
-                return agendamento.statusAgendamento === 'confirmado'
-            })
-
-            const agendamentosHoje = agendamentosConfirmados.filter(function(agendamento){
-                return agendamento.data === hojeFormatado
-            })
-
-            const agendamentosSemana = agendamentosConfirmados.filter(function(agendamento){
-                const dataAgendamento = new Date(agendamento.data + 'T00:00:00')
-                return dataAgendamento >= inicioSemana && dataAgendamento <= hoje
-            })
-
-            const agendamentosMes = agendamentosConfirmados.filter(function(agendamento){
-                const dataAgendamento = new Date(agendamento.data + 'T00:00:00')
-                return dataAgendamento.getFullYear() === anoAtual &&
-                    dataAgendamento.getMonth() === mesAtual
-            })
-
-            totalAgendamentosHoje.textContent = agendamentosHoje.length
-            totalClientes.textContent = dadosClientes.clientes.length
-            totalConfirmados.textContent = agendamentosConfirmados.length
-
-            const totalHoje = calcularFaturamento(agendamentosHoje)
-            const totalSemana = calcularFaturamento(agendamentosSemana)
-            const totalMes = calcularFaturamento(agendamentosMes)
-
-            faturamentoHoje.textContent = formatarMoeda(totalHoje)
-            faturamentoSemana.textContent = formatarMoeda(totalSemana)
-            faturamentoMes.textContent = formatarMoeda(totalMes)
-
-            servicoMaisVendido.textContent = encontrarMaisFrequente(
-                agendamentosConfirmados,
-                function(agendamento){
-                    return agendamento.servico?.nome
-                }
-            )
-
-            clienteMaisFrequente.textContent = encontrarMaisFrequente(
-                agendamentosConfirmados,
-                function(agendamento){
-                    return agendamento.cliente?.nome
-                }
-            )
-
-            const agora = new Date()
-
-            const proximos = agendamentosHoje.filter(function(agendamento){
-                const dataHora = new Date(`${agendamento.data}T${agendamento.horario}:00`)
-                return dataHora >= agora
-            })
-
-            proximos.sort(function(a, b){
-                return a.horario.localeCompare(b.horario)
-            })
-
-            if(proximos.length > 0){
-                proximoAtendimento.textContent = `${proximos[0].horario} - ${proximos[0].cliente.nome}`
-            }else{
-                proximoAtendimento.textContent = '-'
-            }
-
-        } catch(error) {
-            console.log(error)
-            alert('Erro ao carregar dashboard financeiro.')
         }
     }
 
@@ -1181,92 +1111,29 @@ async function requisicaoAPI(url, opcoes = {}) {
     }
 
     async function carregarDashboard(){
-    try {
-        const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
-        const dadosAgendamentos = await respostaAgendamentos.json()
-
-        const respostaClientes = await requisicaoAPI(API_CLIENTES, {
-            headers: {
-                'Authorization': `Bearer ${tokenAdmin}`
-            }
-        })
-        const dadosClientes = await respostaClientes.json()
-
-        const hoje = new Date()
-        const hojeFormatado = hoje.toLocaleDateString('sv-SE')
-
-        const inicioSemana = new Date(hoje)
-        inicioSemana.setDate(hoje.getDate() - hoje.getDay())
-
-        const anoAtual = hoje.getFullYear()
-        const mesAtual = hoje.getMonth()
-
-        const agendamentosConfirmados = dadosAgendamentos.agendamentos.filter(function(agendamento){
-            return agendamento.statusAgendamento === 'confirmado'
-        })
-
-        const agendamentosHoje = agendamentosConfirmados.filter(function(agendamento){
-            return agendamento.data === hojeFormatado
-        })
-
-        const agendamentosSemana = agendamentosConfirmados.filter(function(agendamento){
-            const dataAgendamento = new Date(agendamento.data + 'T00:00:00')
-            return dataAgendamento >= inicioSemana && dataAgendamento <= hoje
-        })
-
-        const agendamentosMes = agendamentosConfirmados.filter(function(agendamento){
-            const dataAgendamento = new Date(agendamento.data + 'T00:00:00')
-            return dataAgendamento.getFullYear() === anoAtual &&
-                   dataAgendamento.getMonth() === mesAtual
-        })
-
-        totalAgendamentosHoje.textContent = agendamentosHoje.length
-        totalClientes.textContent = dadosClientes.clientes.length
-        totalConfirmados.textContent = agendamentosConfirmados.length
-
-        const totalHoje = calcularFaturamento(agendamentosHoje)
-        const totalSemana = calcularFaturamento(agendamentosSemana)
-        const totalMes = calcularFaturamento(agendamentosMes)
-
-        faturamentoHoje.textContent = formatarMoeda(totalHoje)
-        faturamentoSemana.textContent = formatarMoeda(totalSemana)
-        faturamentoMes.textContent = formatarMoeda(totalMes)
-
-        servicoMaisVendido.textContent = encontrarMaisFrequente(
-            agendamentosConfirmados,
-            function(agendamento){
-                return agendamento.servico?.nome
-            }
-        )
-
-        clienteMaisFrequente.textContent = encontrarMaisFrequente(
-            agendamentosConfirmados,
-            function(agendamento){
-                return agendamento.cliente?.nome
-            }
-        )
-
-        const agora = new Date()
-
-        const proximos = agendamentosHoje.filter(function(agendamento){
-            const dataHora = new Date(`${agendamento.data}T${agendamento.horario}:00`)
-            return dataHora >= agora
-        })
-
-        proximos.sort(function(a, b){
-            return a.horario.localeCompare(b.horario)
-        })
-
-        if(proximos.length > 0){
-            proximoAtendimento.textContent = `${proximos[0].horario} - ${proximos[0].cliente.nome}`
-        }else{
-            proximoAtendimento.textContent = '-'
-        }
-
-    } catch(error) {
-        console.log(error)
-        alert('Erro ao carregar dashboard financeiro.')
-    }
+        try {
+            const respostas=await Promise.all([
+                requisicaoAPI(API_AGENDAMENTOS,{headers:{Authorization:`Bearer ${tokenAdmin}`}}),
+                requisicaoAPI(API_CLIENTES,{headers:{Authorization:`Bearer ${tokenAdmin}`}}),
+                requisicaoAPI('/faturamento/resumo',{headers:{Authorization:`Bearer ${tokenAdmin}`}})
+            ])
+            if(respostas.some(r=>!r.ok)) throw new Error('Falha ao carregar resumo')
+            const [agenda,clientes,resumo]=await Promise.all(respostas.map(r=>r.json()))
+            const confirmados=agenda.agendamentos.filter(a=>a.statusAgendamento==='confirmado')
+            const hoje=confirmados.filter(a=>a.data===resumo.hoje)
+            totalAgendamentosHoje.textContent=hoje.length
+            totalClientes.textContent=clientes.clientes.length
+            totalConfirmados.textContent=confirmados.length
+            faturamentoHoje.textContent=formatarMoeda(resumo.dia.total)
+            faturamentoSemana.textContent=formatarMoeda(resumo.semana.total)
+            faturamentoMes.textContent=formatarMoeda(resumo.mes.total)
+            servicoMaisVendido.textContent=encontrarMaisFrequente(confirmados,a=>a.servico?.nome)
+            clienteMaisFrequente.textContent=encontrarMaisFrequente(confirmados,a=>a.cliente?.nome)
+            const hora=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+            const proximos=hoje.filter(a=>a.horario>=hora).sort((a,b)=>a.horario.localeCompare(b.horario))
+            proximoAtendimento.textContent=proximos.length?`${proximos[0].horario} - ${proximos[0].cliente.nome}`:'-'
+            window.dispatchEvent(new CustomEvent('admin-resumo-financeiro',{detail:resumo}))
+        } catch(error) {console.log(error);alert('Erro ao carregar dashboard financeiro.')}
     }
     function calcularFaturamento(listaAgendamentos){
     return listaAgendamentos.reduce(function(total, agendamento){
