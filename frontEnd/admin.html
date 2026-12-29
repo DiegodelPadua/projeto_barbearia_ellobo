@@ -6,6 +6,7 @@
     <title>Área do Colaborador - EL LOBO</title>
 
     <link rel="stylesheet" href="./css/admin.css">
+    <link rel="stylesheet" href="./css/senhas.css">
 </head>
 <body>
 
@@ -135,11 +136,56 @@
                     </button>
                 </div>
 
+                <div class="admin-card"><h2>Faturamento</h2><p>Consulte dia, semana, mês, ano ou um período.</p><button id="btn-faturamento">Ver Faturamento</button></div>
+                <div class="admin-card">
+                    <h2>Curso de Barbearia</h2><p>Acompanhe os interessados e os acessos ao curso.</p><button id="btn-curso">Ver Interessados</button>
+                </div>
             </div>
+
+            <section class="secao-admin escondido" id="secao-faturamento">
+                <h2>Faturamento</h2>
+                <p class="descricao-secao">Soma dos valores registrados nos agendamentos confirmados, inclusive os futuros no período escolhido. Cancelados ficam de fora. Semana de segunda a domingo, no horário de São Paulo.</p>
+                <div class="atalhos-financeiro"><button type="button" data-periodo-financeiro="dia">Hoje</button><button type="button" data-periodo-financeiro="semana">Esta semana</button><button type="button" data-periodo-financeiro="mes">Este mês</button><button type="button" data-periodo-financeiro="ano">Este ano</button></div>
+                <form id="form-faturamento" class="filtros-financeiro">
+                    <label>De<input type="date" id="financeiro-inicio" required></label>
+                    <label>Até<input type="date" id="financeiro-fim" required></label>
+                    <button type="submit">Aplicar período</button>
+                </form>
+                <div class="filtros-financeiro filtro-anual"><label>Ano<input type="number" id="financeiro-ano" min="1900" max="9999" step="1"></label><button type="button" id="financeiro-ver-ano">Ver ano completo</button></div>
+                <p id="financeiro-status" role="status" aria-live="polite"></p>
+                <div class="dashboard-resumo financeiro-resumo"><div class="dashboard-card"><h3>Total no período</h3><strong id="financeiro-total">R$ 0,00</strong></div><div class="dashboard-card"><h3>Agendamentos confirmados</h3><strong id="financeiro-quantidade">0</strong></div><div class="dashboard-card"><h3>Valor médio por agendamento</h3><strong id="financeiro-ticket">R$ 0,00</strong></div></div>
+                <label class="agrupar-financeiro">Exibir resumo por<select id="financeiro-grupo"><option value="mes">Mês</option><option value="dia">Dia</option></select></label>
+                <div id="financeiro-resultados" class="financeiro-resultados"></div>
+            </section>
+            <section class="secao-admin escondido" id="secao-curso">
+                <h2>Interessados no curso</h2>
+                <p class="descricao-secao">Visitas e cliques no PDF são contagens anônimas por sessão de navegação e dia. Nome e contato aparecem somente após o cadastro. “WhatsApp aberto” não confirma envio ou leitura de mensagem.</p>
+                <div class="dashboard-resumo curso-resumo">
+                    <div class="dashboard-card"><h3>Visitas ao curso</h3><strong id="curso-total-visitas">0</strong></div>
+                    <div class="dashboard-card"><h3>Cadastros no painel</h3><strong id="curso-total-cadastros">0</strong></div>
+                    <div class="dashboard-card"><h3>Abriram o WhatsApp</h3><strong id="curso-total-whatsapp">0</strong></div>
+                    <div class="dashboard-card"><h3>Cliques no PDF</h3><strong id="curso-total-downloads">0</strong></div>
+                </div>
+                <form id="form-config-curso" class="config-data-especifica curso-config">
+                    <label class="campo-horario">WhatsApp do curso com DDD<input type="tel" id="curso-whatsapp" required maxlength="24"></label>
+                    <label class="curso-publicado"><input type="checkbox" id="curso-publicado"> Receber novos interessados</label>
+                    <button type="submit">Salvar configuração</button>
+                </form>
+                <div id="lista-interessados-curso" class="lista-interessados-curso"></div>
+            </section>
 
             <section class="secao-admin escondido" id="secao-clientes">
 
                 <h2>Clientes Cadastrados</h2>
+
+                <div class="busca-clientes">
+                    <label for="busca-clientes">Buscar cliente por nome ou telefone</label>
+                    <div class="controles-busca">
+                        <input type="search" id="busca-clientes" placeholder="Ex.: João ou (11) 99999-9999" maxlength="120" autocomplete="off" aria-controls="lista-clientes">
+                        <button type="button" id="limpar-busca-clientes" disabled>Limpar</button>
+                    </div>
+                    <p id="resultado-busca-clientes" role="status" aria-live="polite"></p>
+                </div>
 
                 <div id="lista-clientes"></div>
 
@@ -173,6 +219,32 @@
                     Configure os dias de trabalho, horário de início, horário de encerramento e intervalo entre atendimentos.
                 </p>
 
+                <div class="config-data-especifica">
+                    <h3>Prazo da agenda do cliente</h3>
+                    <p>1 semana libera somente a semana atual, de segunda a domingo. Na segunda-feira, a próxima abre automaticamente. Datas específicas ficam liberadas à parte.</p>
+                    <form id="form-prazo-agenda" class="form-prazo-agenda">
+                        <label class="campo-horario">Semanas abertas (inclui a atual)
+                            <input type="number" id="semanas-agenda" min="1" max="12" step="1" value="1" required>
+                        </label>
+                        <button type="submit">Salvar prazo</button>
+                    </form>
+                    <p id="resumo-prazo-agenda" role="status" aria-live="polite"></p>
+                </div>
+
+                <div class="config-data-especifica" id="config-data-especifica">
+                    <h3>Trabalhar numa data</h3>
+                    <p>Abra uma data só, sem mudar sua semana inteira. Os bloqueios cadastrados continuam valendo.</p>
+                    <form id="form-expediente" class="form-expediente">
+                        <label class="campo-horario">Data<input type="date" id="expediente-data" required></label>
+                        <label class="campo-horario">Início<input type="time" id="expediente-inicio" value="09:00" required></label>
+                        <label class="campo-horario">Fim<input type="time" id="expediente-fim" value="18:00" required></label>
+                        <label class="campo-horario">Intervalo (min)<input type="number" id="expediente-intervalo" min="1" max="1440" step="1" value="30" required></label>
+                        <button type="submit">Liberar esta data</button>
+                    </form>
+                    <p id="mensagem-expediente" role="status" aria-live="polite"></p>
+                    <div id="lista-expedientes" class="lista-expedientes"></div>
+                </div>
+                <h3 class="titulo-semana">Sua semana padrão</h3>
                 <div class="lista-horarios" id="lista-horarios"></div>
 
             </section>
@@ -234,6 +306,7 @@
                     </button>
                 </div>
             
+                <button type="button" class="agendar-cliente-admin" data-agendar-cliente>+ Agendar cliente</button>
                 <div class="tabela-agendamentos" id="tabela-agendamentos"></div>
             
             </section>
@@ -243,9 +316,10 @@
                 <h2>Agenda do Mês</h2>
 
                 <p class="descricao-secao">
-                    Os dias destacados possuem clientes agendados.
+                    Dias com reservas abrem os agendamentos. Toque num dia livre a partir de hoje para definir o atendimento só naquela data.
                 </p>
 
+                <label class="mes-agenda">Mês da agenda<input type="month" id="mes-agenda"></label>
                 <div class="calendario-admin" id="calendario-admin"></div>
 
             </section>
@@ -254,6 +328,32 @@
 
     </main>
 
+    <dialog id="dialog-agendar-cliente" class="dialog-operacao" aria-labelledby="titulo-agendar-cliente">
+        <form id="form-agendar-cliente">
+            <h2 id="titulo-agendar-cliente">Agendar pelo painel</h2>
+            <p>Escolha um cliente ou cadastre quem chegou agora. O serviço precisa caber inteiro no horário disponível.</p>
+            <label>Cliente<select id="presencial-modo"><option value="existente">Já tem cadastro</option><option value="novo">Cadastrar agora</option></select></label>
+            <div id="presencial-existente" class="campos-operacao">
+                <label>Buscar por nome ou telefone<input type="search" id="presencial-busca" autocomplete="off" placeholder="Nome ou telefone"></label>
+                <label>Selecione o cliente<select id="presencial-cliente" required></select></label>
+            </div>
+            <div id="presencial-novo" class="campos-operacao" hidden>
+                <label>Nome do cliente<input type="text" id="presencial-nome" maxlength="100" minlength="2"></label>
+                <label>WhatsApp com DDD (opcional)<input type="tel" id="presencial-telefone" maxlength="24" placeholder="(11) 98765-4321"></label>
+                <label>Email (opcional)<input type="email" id="presencial-email" maxlength="254"></label>
+                <p>Com email, o cliente poderá receber os avisos e definir sua senha depois pelo link “Esqueci minha senha”.</p>
+            </div>
+            <label>Serviço<select id="presencial-servico" required><option value="">Escolha o serviço</option></select></label>
+            <div class="dupla-operacao"><label>Data<input type="date" id="presencial-data" required></label><label>Horário<select id="presencial-horario" required><option value="">Escolha serviço e data</option></select></label></div>
+            <p id="presencial-status" role="status" aria-live="polite"></p>
+            <button type="submit" id="presencial-confirmar">Confirmar agendamento</button>
+            <button type="button" id="presencial-fechar" class="botao-secundario">Voltar</button>
+        </form>
+    </dialog>
+    <script src="./js/seguranca.js"></script>
+    <script src="./js/admin-util.js"></script>
+    <script src="./js/admin-operacao.js"></script>
     <script src="./js/admin.js"></script>
+<script src="./js/mostrar-senha.js"></script>
 </body>
 </html>

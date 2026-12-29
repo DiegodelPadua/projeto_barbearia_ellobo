@@ -1,22 +1,7 @@
-const fs = require('fs')
-const path = require('path')
-
-const caminhoArquivo = path.join(__dirname, '../database/colaboradores.json')
-
-const selectColaboradores = async function () {
-    const dados = fs.readFileSync(caminhoArquivo, 'utf-8')
-    return JSON.parse(dados)
-}
-
-const buscarColaboradorPorEmail = async function (email) {
-    const colaboradores = await selectColaboradores()
-
-    return colaboradores.find(function (colaborador) {
-        return colaborador.email === email
-    })
-}
+const store = require('./registroStore')
 
 module.exports = {
-    selectColaboradores,
-    buscarColaboradorPorEmail
+    selectColaboradores: () => store.listar('colaboradores'),
+    buscarColaboradorPorEmail: async email => (await store.listar('colaboradores'))
+        .find(item => item.email.toLowerCase() === email.toLowerCase())
 }

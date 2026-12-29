@@ -1,0 +1,23 @@
+const test=require('node:test'),assert=require('node:assert/strict')
+const {calcular,periodos,resumo}=require('../model/faturamento')
+const reserva=(data,preco,statusAgendamento='confirmado')=>({data,servico:{preco},statusAgendamento})
+test('faturamento soma reservas confirmadas em centavos e agrupa dia/mês sem consultar preço atual',()=>{
+    const registros=[reserva('2026-01-01',0.1),reserva('2026-01-01',0.2),reserva('2026-02-10',95),reserva('2026-02-10',100,'cancelado'),reserva('2027-01-01',500)]
+    const dados=calcular(registros,'2026-01-01','2026-12-31')
+    assert.equal(dados.total,95.3);assert.equal(dados.quantidade,3)
+    assert.deepEqual(dados.porDia.map(g=>g.total),[0.3,95])
+    assert.deepEqual(dados.porMes.map(g=>g.periodo),['2026-01','2026-02'])
+    assert.equal(calcular(registros,'2026-02-10','2026-02-10').total,95)
+    assert.equal(calcular(registros,'2025-01-01','2025-12-31').total,0)
+    assert.throws(()=>calcular(registros,'2026-02-30','2026-03-01'),e=>e.status===400)
+    assert.throws(()=>calcular(registros,'2026-03-01','2026-01-01'),e=>e.status===400)
+})
+test('resumo usa São Paulo, semana de segunda a domingo e limites de mês/ano',()=>{
+    const p=periodos(new Date('2027-01-01T01:00:00Z'))
+    assert.equal(p.hoje,'2026-12-31')
+    assert.deepEqual(p.semana,{inicio:'2026-12-28',fim:'2027-01-03'})
+    assert.equal(p.ano.inicio,'2026-01-01')
+    assert.equal(periodos(new Date('2028-02-15T12:00:00Z')).mes.fim,'2028-02-29')
+    const r=resumo([reserva('2026-12-31',50),reserva('2027-01-02',60)],new Date('2027-01-01T01:00:00Z'))
+    assert.equal(r.dia.total,50);assert.equal(r.semana.total,110);assert.equal(r.mes.total,50);assert.equal(r.ano.total,50)
+})

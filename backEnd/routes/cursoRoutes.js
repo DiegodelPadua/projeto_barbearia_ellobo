@@ -1,0 +1,12 @@
+const router=require('express').Router()
+const controller=require('../controller/cursoController')
+router.get('/',controller.publico)
+router.post('/eventos',controller.registrarEvento)
+router.post('/interesses',controller.cadastrar)
+router.post('/interesses/:id/whatsapp',controller.whatsapp)
+router.use('/admin',require('../middlewares/autenticacao').validarTokenAdmin)
+router.get('/admin',controller.painel)
+router.put('/admin/configuracao',controller.configurar)
+router.put('/admin/interesses/:id',controller.status)
+router.delete('/admin/interesses/:id',controller.remover)
+module.exports=router

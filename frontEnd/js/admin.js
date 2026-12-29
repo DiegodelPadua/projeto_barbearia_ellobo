@@ -49,19 +49,32 @@ document.addEventListener('DOMContentLoaded', function(){
     const secaoAgendaMes = document.getElementById('secao-agenda-mes')
     const calendarioAdmin = document.getElementById('calendario-admin')
 
-    const API_COLABORADORES = 'http://localhost:8080/colaboradores'
-    const API_SERVICOS = 'http://localhost:8080/servicos'
-    const API_HORARIOS = 'http://localhost:8080/horarios'
-    const API_BLOQUEIOS = 'http://localhost:8080/bloqueios'
-    const API_AGENDAMENTOS = 'http://localhost:8080/agendamentos'
-    const API_CLIENTES = 'http://localhost:8080/clientes'
+    const API_COLABORADORES = '/colaboradores'
+    const API_SERVICOS = '/servicos'
+    const API_HORARIOS = '/horarios'
+    const API_BLOQUEIOS = '/bloqueios'
+    const API_AGENDAMENTOS = '/agendamentos'
+    const API_CLIENTES = '/clientes'
 
 
     let colaboradorLogado = JSON.parse(localStorage.getItem('colaboradorLogado'))
     let tokenAdmin = localStorage.getItem('tokenAdmin')
+
+async function requisicaoAPI(url, opcoes = {}) {
+    const resposta = await fetch(url, opcoes)
+    if (resposta.status === 401 && new Headers(opcoes.headers).has('Authorization') && tokenAdmin) {
+        localStorage.removeItem('tokenAdmin')
+        localStorage.removeItem('colaboradorLogado')
+        tokenAdmin = null
+        alert('Sua sessão expirou. Entre novamente.')
+        location.reload()
+    }
+    return resposta
+}
+
     
 
-    if (colaboradorLogado) {
+    if (colaboradorLogado && tokenAdmin) {
         abrirPainel()
     }
 
@@ -74,7 +87,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-            const resposta = await fetch(`${API_COLABORADORES}/login`, {
+            const resposta = await requisicaoAPI(`${API_COLABORADORES}/login`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -107,6 +120,254 @@ document.addEventListener('DOMContentLoaded', function(){
         location.reload()
     })
 
+    const btnCurso = document.getElementById('btn-curso')
+    const secaoCurso = document.getElementById('secao-curso')
+
+    // Apenas uma seção aberta por vez; aria-expanded também acompanha o estado visual.
+    const secoes = [
+        [secaoClientes, btnClientes], [secaoServicos, btnGerenciarServicos],
+        [secaoHorarios, btnGerenciarHorarios], [secaoBloqueios, btnGerenciarBloqueios],
+        [secaoAgendamentos, btnVerAgendamentos], [secaoAgendaMes, btnAgendaMes], [secaoCurso, btnCurso], [document.getElementById('secao-faturamento'), document.getElementById('btn-faturamento')]
+    ]
+    secoes.forEach(([secao, botao]) => {
+        botao.setAttribute('aria-controls', secao.id)
+        botao.setAttribute('aria-expanded', 'false')
+    })
+    function alternarSecao(secaoAlvo) {
+        const abrir = secaoAlvo.classList.contains('escondido')
+        secoes.forEach(([secao, botao]) => {
+            const ativa = abrir && secao === secaoAlvo
+            secao.classList.toggle('escondido', !ativa)
+            botao.setAttribute('aria-expanded', String(ativa))
+            botao.closest('.admin-card').classList.toggle('is-active', ativa)
+        })
+        if (abrir) {
+            secaoAlvo.scrollIntoView({behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start'})
+        }
+    }
+
+    document.getElementById('btn-faturamento').addEventListener('click',()=>{
+        const secao=document.getElementById('secao-faturamento')
+        alternarSecao(secao)
+        if(!secao.classList.contains('escondido')) window.dispatchEvent(new Event('admin-financeiro-abrir'))
+    })
+    window.addEventListener('admin-agendamento-criado',event=>{
+        const data=event.detail.data
+        inputDataAgendamentoAdmin.value=data
+        if(secaoAgendamentos.classList.contains('escondido')) alternarSecao(secaoAgendamentos)
+        carregarTabelaAgendamentos(data)
+        carregarDashboard()
+    })
+
+    const buscaClientes = document.getElementById('busca-clientes')
+    const limparBuscaClientes = document.getElementById('limpar-busca-clientes')
+    const resultadoBuscaClientes = document.getElementById('resultado-busca-clientes')
+    let clientesCarregados = []
+    let agendamentosClientes = []
+    const detalhesExclusao = {servicos: new Map(), bloqueios: new Map(), agendamentos: new Map()}
+
+    buscaClientes.addEventListener('input', renderizarClientes)
+    limparBuscaClientes.addEventListener('click', () => {
+        buscaClientes.value = ''
+        renderizarClientes()
+        buscaClientes.focus()
+    })
+
+    function confirmarExclusao(tipo, id) {
+        const detalhes = detalhesExclusao[tipo].get(String(id))
+        const mensagens = {
+            servicos: ['Excluir este serviço?', 'O serviço deixará de ser oferecido para novas reservas.'],
+            bloqueios: ['Excluir este bloqueio?', 'Os horários bloqueados poderão voltar a ficar disponíveis.'],
+            agendamentos: ['Remover este agendamento definitivamente?', 'O registro será apagado do histórico e dos relatórios.']
+        }
+        const [titulo, aviso] = mensagens[tipo]
+        return confirm([titulo, detalhes, aviso, 'Esta ação não pode ser desfeita.'].filter(Boolean).join('\n\n'))
+    }
+
+    const formExpediente = document.getElementById('form-expediente')
+    const dataExpediente = document.getElementById('expediente-data')
+    const inicioExpediente = document.getElementById('expediente-inicio')
+    const fimExpediente = document.getElementById('expediente-fim')
+    const intervaloExpediente = document.getElementById('expediente-intervalo')
+    const listaExpedientes = document.getElementById('lista-expedientes')
+    const mensagemExpediente = document.getElementById('mensagem-expediente')
+    const mesAgenda = document.getElementById('mes-agenda')
+    const API_EXPEDIENTES = '/expedientes'
+    let horariosPadrao = []
+    let expedientesCarregados = []
+    dataExpediente.min = new Date().toLocaleDateString('sv-SE', {timeZone:'America/Sao_Paulo'})
+    mesAgenda.value = new Date().toLocaleDateString('sv-SE').slice(0, 7)
+    mesAgenda.addEventListener('change', () => {if (/^\d{4}-\d{2}$/.test(mesAgenda.value)) carregarAgendaMes()})
+
+    function preencherExpediente(data) {
+        const nomes = ['domingo','segunda','terça','quarta','quinta','sexta','sábado']
+        const dia = nomes[new Date(`${data}T12:00:00Z`).getUTCDay()]
+        const base = expedientesCarregados.find(item => item.data === data) || horariosPadrao.find(item => item.diaSemana === dia)
+        inicioExpediente.value = base?.inicio || '09:00'
+        fimExpediente.value = base?.fim || '18:00'
+        intervaloExpediente.value = base?.intervalo || 30
+        mensagemExpediente.textContent = ''
+    }
+    dataExpediente.addEventListener('change', () => {if(dataExpediente.value) preencherExpediente(dataExpediente.value)})
+
+    async function carregarExpedientes() {
+        const resposta = await requisicaoAPI(API_EXPEDIENTES, {headers:{Authorization:`Bearer ${tokenAdmin}`}})
+        if (!resposta.ok) return
+        const dados = await resposta.json()
+        expedientesCarregados = dados.datasEspecificas
+        listaExpedientes.replaceChildren()
+        const futuras = expedientesCarregados.filter(item => item.data >= dataExpediente.min)
+        if (!futuras.length) {
+            const vazio = document.createElement('p')
+            vazio.className = 'descricao-expediente'
+            vazio.textContent = 'Nenhuma data extra cadastrada. Sua semana padrão continua valendo.'
+            listaExpedientes.appendChild(vazio)
+        }
+        futuras.forEach(item => {
+            const card = document.createElement('div')
+            card.className = 'item-expediente'
+            const info = document.createElement('div')
+            const titulo = document.createElement('strong')
+            titulo.textContent = item.data.split('-').reverse().join('/')
+            const horario = document.createElement('p')
+            horario.textContent = `${item.inicio} às ${item.fim} · intervalos de ${item.intervalo} min`
+            info.append(titulo, horario)
+            const acoes = document.createElement('div')
+            acoes.className = 'acoes-expediente'
+            const editar = document.createElement('button')
+            editar.type = 'button'; editar.textContent = 'Editar'
+            editar.addEventListener('click', () => {dataExpediente.value = item.data; preencherExpediente(item.data); formExpediente.scrollIntoView({behavior:'smooth', block:'center'})})
+            const remover = document.createElement('button')
+            remover.type = 'button'; remover.className = 'btn-deletar'; remover.textContent = 'Voltar ao padrão'
+            remover.addEventListener('click', async () => {
+                if (!confirm(`Voltar à semana padrão em ${item.data.split('-').reverse().join('/')}? A abertura específica será removida. Nenhum agendamento será cancelado.`)) return
+                try {
+                    const resposta = await requisicaoAPI(`${API_EXPEDIENTES}/${item.data}`, {method:'DELETE', headers:{Authorization:`Bearer ${tokenAdmin}`}})
+                    const dados = await resposta.json()
+                    mensagemExpediente.textContent = dados.message
+                    if (resposta.ok) await carregarExpedientes()
+                    else alert(dados.message)
+                } catch (erro) {alert('Não foi possível remover a data. Tente novamente.')}
+            })
+            acoes.append(editar, remover); card.append(info, acoes); listaExpedientes.appendChild(card)
+        })
+    }
+    formExpediente.addEventListener('submit', async evento => {
+        evento.preventDefault()
+        const botao = formExpediente.querySelector('button[type="submit"]')
+        if (botao.disabled) return
+        botao.disabled = true
+        try {
+            const resposta = await requisicaoAPI(`${API_EXPEDIENTES}/${dataExpediente.value}`, {method:'PUT',
+                headers:{Authorization:`Bearer ${tokenAdmin}`, 'Content-Type':'application/json'},
+                body:JSON.stringify({inicio:inicioExpediente.value, fim:fimExpediente.value, intervalo:Number(intervaloExpediente.value)})})
+            const dados = await resposta.json()
+            mensagemExpediente.textContent = dados.message
+            if (resposta.ok) await carregarExpedientes()
+            else alert(dados.message)
+        } catch (erro) {alert('Não foi possível salvar a data. Tente novamente.')}
+        finally {botao.disabled = false}
+    })
+    async function abrirExpediente(data) {
+        dataExpediente.value = data
+        if (secaoHorarios.classList.contains('escondido')) alternarSecao(secaoHorarios)
+        await Promise.all([carregarHorariosAdmin(), carregarExpedientes(), carregarPrazoAgenda()])
+        if (dataExpediente.value !== data) return
+        preencherExpediente(data)
+        document.getElementById('config-data-especifica').scrollIntoView({behavior:'smooth', block:'start'})
+        inicioExpediente.focus({preventScroll:true})
+    }
+
+    const semanasAgenda = document.getElementById('semanas-agenda')
+    const resumoPrazoAgenda = document.getElementById('resumo-prazo-agenda')
+    function exibirPrazo(janela) {
+        semanasAgenda.value = janela.semanas
+        resumoPrazoAgenda.textContent = `Agenda comum aberta até ${janela.ultimaData.split('-').reverse().join('/')}. Datas específicas continuam disponíveis e reservas anteriores são preservadas.`
+    }
+    async function carregarPrazoAgenda() {
+        const resposta = await requisicaoAPI('/configuracao-agenda', {headers:{Authorization:`Bearer ${tokenAdmin}`}})
+        if (!resposta.ok) return
+        exibirPrazo((await resposta.json()).janelaAgendamento)
+    }
+    document.getElementById('form-prazo-agenda').addEventListener('submit', async evento => {
+        evento.preventDefault()
+        const botao = evento.currentTarget.querySelector('button')
+        if (botao.disabled) return
+        botao.disabled = true
+        try {
+            const resposta = await requisicaoAPI('/configuracao-agenda', {method:'PUT',
+                headers:{Authorization:`Bearer ${tokenAdmin}`, 'Content-Type':'application/json'},
+                body:JSON.stringify({semanas:Number(semanasAgenda.value)})})
+            const dados = await resposta.json()
+            if (resposta.ok) exibirPrazo(dados.janelaAgendamento)
+            else alert(dados.message)
+        } catch (erro) {alert('Não foi possível salvar o prazo da agenda.')}
+        finally {botao.disabled = false}
+    })
+
+    const listaCurso = document.getElementById('lista-interessados-curso')
+    const configurarCurso = document.getElementById('form-config-curso')
+    btnCurso.addEventListener('click', () => {alternarSecao(secaoCurso); carregarCurso().catch(() => alert('Não foi possível carregar os interessados.'))})
+    async function carregarCurso() {
+        const resposta = await requisicaoAPI('/curso/admin', {headers:{Authorization:`Bearer ${tokenAdmin}`}})
+        if (!resposta.ok) return
+        const dados = await resposta.json()
+        for (const campo of ['visitas','cadastros','whatsapp','downloads']) document.getElementById(`curso-total-${campo}`).textContent = dados.resumo[campo]
+        document.getElementById('curso-whatsapp').value = dados.configuracao.whatsapp
+        document.getElementById('curso-publicado').checked = dados.configuracao.publicado
+        listaCurso.replaceChildren()
+        if (!dados.interessados.length) {
+            const vazio = document.createElement('p'); vazio.textContent = 'Nenhum interessado cadastrado ainda.'; listaCurso.appendChild(vazio)
+        }
+        dados.interessados.forEach(pessoa => {
+            const card = document.createElement('article'); card.className = 'card-cliente interessado-curso'
+            const nome = document.createElement('h3'); nome.textContent = pessoa.nome; card.appendChild(nome)
+            const linhas = [
+                `WhatsApp: ${pessoa.telefone}`, `Email: ${pessoa.email || 'Não informado'}`,
+                `Momento: ${{iniciante:'Quer começar do zero','ja-corto':'Já corta e quer evoluir','quero-conhecer':'Quer conhecer a profissão'}[pessoa.experiencia] || pessoa.experiencia}`,
+                `Cadastro: ${new Date(pessoa.criadoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}`,
+                `Situação: ${pessoa.status === 'contatado' ? 'Contatado' : 'Novo interessado'}`,
+                pessoa.whatsappAbertoEm ? `✓ WhatsApp aberto em ${new Date(pessoa.whatsappAbertoEm).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'})}` : 'Ainda não registrou abertura do WhatsApp'
+            ]
+            if (pessoa.mensagem) linhas.push(`Mensagem: ${pessoa.mensagem}`)
+            linhas.forEach(texto => {const p = document.createElement('p'); p.textContent = texto; card.appendChild(p)})
+            const acoes = document.createElement('div'); acoes.className = 'acoes-curso'
+            const numero = telefoneParaWhatsApp(pessoa.telefone)
+            if (numero) {
+                const contato = document.createElement('a'); contato.className = 'btn-whatsapp'; contato.textContent = 'Conversar no WhatsApp'
+                const url = new URL(`https://wa.me/${numero}`); url.searchParams.set('text',`Olá, ${pessoa.nome}! Aqui é o Diego, da EL LOBO. Vi seu interesse no curso de barbearia. Vamos conversar?`)
+                contato.href = url.href; contato.target = '_blank'; contato.rel = 'noopener noreferrer'; acoes.appendChild(contato)
+            }
+            const status = document.createElement('button'); status.type = 'button'; status.textContent = pessoa.status === 'contatado' ? 'Marcar como novo' : 'Marcar contatado'
+            status.addEventListener('click', async () => {
+                status.disabled = true
+                try {
+                    const resposta = await requisicaoAPI(`/curso/admin/interesses/${pessoa.id}`, {method:'PUT',headers:{Authorization:`Bearer ${tokenAdmin}`,'Content-Type':'application/json'},body:JSON.stringify({status:pessoa.status === 'contatado' ? 'novo' : 'contatado'})})
+                    if (resposta.ok) await carregarCurso(); else alert('Não foi possível atualizar o cadastro.')
+                } catch {alert('Não foi possível atualizar o cadastro.')} finally {status.disabled = false}
+            })
+            const remover = document.createElement('button'); remover.type = 'button'; remover.className = 'btn-deletar'; remover.textContent = 'Excluir cadastro'
+            remover.addEventListener('click', async () => {
+                if (!confirm(`Excluir o interesse de ${pessoa.nome}? Os dados de contato serão removidos e a ação não pode ser desfeita.`)) return
+                try {
+                    const resposta = await requisicaoAPI(`/curso/admin/interesses/${pessoa.id}`, {method:'DELETE',headers:{Authorization:`Bearer ${tokenAdmin}`}})
+                    if (resposta.ok) await carregarCurso(); else alert('Não foi possível excluir o cadastro.')
+                } catch {alert('Não foi possível excluir o cadastro.')}
+            })
+            acoes.append(status,remover);card.appendChild(acoes);listaCurso.appendChild(card)
+        })
+    }
+    configurarCurso.addEventListener('submit', async evento => {
+        evento.preventDefault()
+        const botao = configurarCurso.querySelector('button'); botao.disabled = true
+        try {
+            const resposta = await requisicaoAPI('/curso/admin/configuracao', {method:'PUT',headers:{Authorization:`Bearer ${tokenAdmin}`,'Content-Type':'application/json'},
+                body:JSON.stringify({publicado:document.getElementById('curso-publicado').checked,whatsapp:document.getElementById('curso-whatsapp').value})})
+            if (resposta.ok) {await carregarCurso();alert('Configuração do curso salva.')}
+            else alert((await resposta.json()).message)
+        } catch {alert('Não foi possível salvar a configuração.')} finally {botao.disabled = false}
+    })
+
     function abrirPainel(){
         areaLoginAdmin.classList.add('escondido')
         painelAdmin.classList.remove('escondido')
@@ -116,7 +377,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
     btnGerenciarServicos.addEventListener('click', function(){
 
-    secaoServicos.classList.toggle('escondido')
+    alternarSecao(secaoServicos)
 
     carregarServicosAdmin()
 
@@ -124,31 +385,33 @@ document.addEventListener('DOMContentLoaded', function(){
 
     async function carregarServicosAdmin(){
         try {
-            const resposta = await fetch(API_SERVICOS)
+            const resposta = await requisicaoAPI(API_SERVICOS)
             const dados = await resposta.json()
 
             listaServicos.innerHTML = ''
 
             dados.servicos.forEach(function(servico){
+                detalhesExclusao.servicos.set(String(servico.id), servico.nome)
 
                 const item = document.createElement('div')
                 item.classList.add('item-servico')
 
                 item.innerHTML = `
                     <div>
-                        <strong>${servico.nome}</strong>
-                        <span>Preço: R$ ${servico.preco}</span>
-                        <span>Duração: ${servico.duracao} minutos</span>
+                        <strong>${escaparHTML(servico.nome)}</strong>
+                        <span>Preço: R$ ${escaparHTML(servico.preco)}</span>
+                        <span>Duração: ${escaparHTML(servico.duracao)} minutos</span>
                     </div>
 
                     <div class="acoes-servico">
+                        ${servico.tipo === 'combo' ? '<span>Combo automático<br>Preço: soma dos serviços</span>' : `
                         <button class="btn-editar" onclick="editarServico(${servico.id})">
                             Editar
                         </button>
 
                         <button class="btn-deletar" onclick="deletarServico(${servico.id})">
                             Excluir
-                        </button>
+                        </button>`}
                     </div>
                 `
 
@@ -176,7 +439,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-            const resposta = await fetch(API_SERVICOS, {
+            const resposta = await requisicaoAPI(API_SERVICOS, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -202,14 +465,14 @@ document.addEventListener('DOMContentLoaded', function(){
     })
 
     window.deletarServico = async function(id){
-        const confirmar = confirm('Tem certeza que deseja excluir este serviço?')
+        const confirmar = confirmarExclusao('servicos', id)
 
         if (!confirmar) {
             return
         }
 
         try {
-            const resposta = await fetch(`${API_SERVICOS}/${id}`, {
+            const resposta = await requisicaoAPI(`${API_SERVICOS}/${id}`, {
             method: 'DELETE',
             headers: {
                 'Authorization': `Bearer ${tokenAdmin}`
@@ -252,7 +515,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-           const resposta = await fetch(`${API_SERVICOS}/${id}`, {
+           const resposta = await requisicaoAPI(`${API_SERVICOS}/${id}`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -277,15 +540,18 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     btnGerenciarHorarios.addEventListener('click', function(){
-        secaoHorarios.classList.toggle('escondido')
+        alternarSecao(secaoHorarios)
         carregarHorariosAdmin()
+        carregarExpedientes().catch(() => alert('Não foi possível carregar as datas específicas.'))
+        carregarPrazoAgenda().catch(() => alert('Não foi possível carregar o prazo da agenda.'))
     })
 
     async function carregarHorariosAdmin(){
         try {
-            const resposta = await fetch(API_HORARIOS)
+            const resposta = await requisicaoAPI(API_HORARIOS)
             const dados = await resposta.json()
 
+            horariosPadrao = dados.horarios
             listaHorarios.innerHTML = ''
 
             dados.horarios.forEach(function(horario){
@@ -294,22 +560,27 @@ document.addEventListener('DOMContentLoaded', function(){
                 item.classList.add('item-horario')
 
                 item.innerHTML = `
-                    <strong>${horario.diaSemana}</strong>
+                    <strong>${escaparHTML(horario.diaSemana)}</strong>
 
+                    <label class="campo-horario">Início
                     <input 
                         type="time"
                         id="inicio-${horario.id}"
-                        value="${horario.inicio || ''}"
+                        value="${escaparHTML(horario.inicio || '')}"
                         ${!horario.trabalha ? 'disabled' : ''}
                     >
 
+                    </label>
+                    <label class="campo-horario">Fim
                     <input 
                         type="time"
                         id="fim-${horario.id}"
-                        value="${horario.fim || ''}"
+                        value="${escaparHTML(horario.fim || '')}"
                         ${!horario.trabalha ? 'disabled' : ''}
                     >
 
+                    </label>
+                    <label class="campo-horario">Intervalo
                     <select id="intervalo-${horario.id}">
                         <option value="15" ${horario.intervalo == 15 ? 'selected' : ''}>15 min</option>
                         <option value="30" ${horario.intervalo == 30 ? 'selected' : ''}>30 min</option>
@@ -317,6 +588,8 @@ document.addEventListener('DOMContentLoaded', function(){
                         <option value="60" ${horario.intervalo == 60 ? 'selected' : ''}>60 min</option>
                     </select>
 
+                    </label>
+                    <label class="campo-horario">Atendimento
                     <select 
                         id="trabalha-${horario.id}"
                         onchange="toggleHorario(${horario.id})"
@@ -330,6 +603,7 @@ document.addEventListener('DOMContentLoaded', function(){
                         </option>
                     </select>
 
+                    </label>
                     <button onclick="salvarHorario(${horario.id})">
                         Salvar
                     </button>
@@ -370,7 +644,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
 
         try {
-            const resposta = await fetch(`${API_HORARIOS}/${id}`, {
+            const resposta = await requisicaoAPI(`${API_HORARIOS}/${id}`, {
             method: 'PUT',
             headers: {
                 'Content-Type': 'application/json',
@@ -395,7 +669,7 @@ document.addEventListener('DOMContentLoaded', function(){
     }
 
     btnGerenciarBloqueios.addEventListener('click', function(){
-        secaoBloqueios.classList.toggle('escondido')
+        alternarSecao(secaoBloqueios)
         carregarBloqueiosAdmin()
     })
     
@@ -440,7 +714,7 @@ document.addEventListener('DOMContentLoaded', function(){
         }
     
         try {
-           const resposta = await fetch(API_BLOQUEIOS, {
+           const resposta = await requisicaoAPI(API_BLOQUEIOS, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',
@@ -472,7 +746,7 @@ document.addEventListener('DOMContentLoaded', function(){
     
     async function carregarBloqueiosAdmin(){
         try {
-            const resposta = await fetch(API_BLOQUEIOS)
+            const resposta = await requisicaoAPI(API_BLOQUEIOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dados = await resposta.json()
     
             listaBloqueios.innerHTML = ''
@@ -483,6 +757,7 @@ document.addEventListener('DOMContentLoaded', function(){
             }
     
             dados.bloqueios.forEach(function(bloqueio){
+                detalhesExclusao.bloqueios.set(String(bloqueio.id), `${bloqueio.data.split('-').reverse().join('/')} — ${bloqueio.diaInteiro ? 'Dia inteiro' : bloqueio.horarioInicio + ' às ' + bloqueio.horarioFim}`)
     
                 const item = document.createElement('div')
                 item.classList.add('item-bloqueio')
@@ -490,15 +765,15 @@ document.addEventListener('DOMContentLoaded', function(){
                 item.innerHTML = `
                     <div>
                         <strong>${bloqueio.diaInteiro ? 'Dia inteiro bloqueado' : 'Horário bloqueado'}</strong>
-                        <span>Data: ${bloqueio.data}</span>
+                        <span>Data: ${escaparHTML(bloqueio.data)}</span>
                         <span>
                         Horário: ${
                             bloqueio.diaInteiro 
                             ? 'Dia inteiro' 
-                            : `${bloqueio.horarioInicio} até ${bloqueio.horarioFim}`
+                            : `${escaparHTML(bloqueio.horarioInicio)} até ${escaparHTML(bloqueio.horarioFim)}`
                         }
                     </span>
-                        <span>Motivo: ${bloqueio.motivo}</span>
+                        <span>Motivo: ${escaparHTML(bloqueio.motivo)}</span>
                     </div>
     
                     <button class="btn-deletar" onclick="deletarBloqueio(${bloqueio.id})">
@@ -516,14 +791,14 @@ document.addEventListener('DOMContentLoaded', function(){
     }
     
     window.deletarBloqueio = async function(id){
-        const confirmar = confirm('Tem certeza que deseja excluir este bloqueio?')
+        const confirmar = confirmarExclusao('bloqueios', id)
     
         if (!confirmar) {
             return
         }
     
         try {
-            const resposta = await fetch(`${API_BLOQUEIOS}/${id}`, {
+            const resposta = await requisicaoAPI(`${API_BLOQUEIOS}/${id}`, {
             method: 'DELETE',
             headers: {
                 'Authorization': `Bearer ${tokenAdmin}`
@@ -545,12 +820,12 @@ document.addEventListener('DOMContentLoaded', function(){
         }
     }
     btnVerAgendamentos.addEventListener('click', function(){
-        secaoAgendamentos.classList.toggle('escondido')
+        alternarSecao(secaoAgendamentos)
     })
 
     btnClientes.addEventListener('click', function(){
 
-        secaoClientes.classList.toggle('escondido')
+        alternarSecao(secaoClientes)
 
         carregarClientes()
 
@@ -569,7 +844,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
     btnAgendaMes.addEventListener('click', function(){
 
-        secaoAgendaMes.classList.toggle('escondido')
+        alternarSecao(secaoAgendaMes)
 
         carregarAgendaMes()
 
@@ -577,10 +852,10 @@ document.addEventListener('DOMContentLoaded', function(){
     
     async function carregarTabelaAgendamentos(data){
         try {
-            const respostaHorarios = await fetch(`${API_HORARIOS}/disponiveis?data=${data}`)
+            const respostaHorarios = await requisicaoAPI(`${API_HORARIOS}/disponiveis?data=${data}`, {headers:{Authorization:`Bearer ${tokenAdmin}`}})
             const dadosHorarios = await respostaHorarios.json()
     
-            const respostaAgendamentos = await fetch(API_AGENDAMENTOS)
+            const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dadosAgendamentos = await respostaAgendamentos.json()
     
             const agendamentosDoDia = dadosAgendamentos.agendamentos.filter(function(agendamento){
@@ -616,6 +891,7 @@ document.addEventListener('DOMContentLoaded', function(){
                 linha.classList.add('linha-agendamento')
     
                 if (agendamentoEncontrado) {
+                    detalhesExclusao.agendamentos.set(String(agendamentoEncontrado.id), `${agendamentoEncontrado.cliente.nome} — ${agendamentoEncontrado.data.split('-').reverse().join('/')} às ${agendamentoEncontrado.horario}`)
                     linha.innerHTML = `
                         <strong>${horario}</strong>
                 
@@ -624,20 +900,40 @@ document.addEventListener('DOMContentLoaded', function(){
                         </span>
                 
                         <span>
-                            Cliente: ${agendamentoEncontrado.cliente.nome}
+                            Cliente: ${escaparHTML(agendamentoEncontrado.cliente.nome)}
                         </span>
                 
                         <span>
-                            Serviço: ${agendamentoEncontrado.servico.nome}
+                            Serviço: ${escaparHTML(agendamentoEncontrado.servico.nome)}
                         </span>
                 
-                        <button 
-                            class="btn-deletar"
-                            onclick="cancelarAgendamentoAdmin(${agendamentoEncontrado.id})"
-                        >
-                            Remover
-                        </button>
+                        <div class="acoes-agendamento">
+                            <button
+                                class="btn-deletar"
+                                onclick="cancelarAgendamentoAdmin(${agendamentoEncontrado.id})"
+                            >
+                                Remover
+                            </button>
+                        </div>
                     `
+                    const acoes = linha.querySelector('.acoes-agendamento')
+                    const urlContato = urlWhatsAppAgendamento(agendamentoEncontrado)
+                    if (urlContato) {
+                        const contato = document.createElement('a')
+                        contato.href = urlContato
+                        contato.target = '_blank'
+                        contato.rel = 'noopener noreferrer'
+                        contato.className = 'btn-whatsapp'
+                        contato.textContent = 'WhatsApp'
+                        contato.setAttribute('aria-label', `Abrir WhatsApp de ${agendamentoEncontrado.cliente.nome} em nova aba`)
+                        acoes.prepend(contato)
+                    } else {
+                        const aviso = document.createElement('span')
+                        aviso.className = 'contato-indisponivel'
+                        aviso.textContent = 'Telefone indisponível'
+                        aviso.title = 'Cadastre um telefone válido com DDD para abrir o WhatsApp.'
+                        acoes.prepend(aviso)
+                    }
                 } else {
                     linha.innerHTML = `
                         <strong>${horario}</strong>
@@ -657,6 +953,12 @@ document.addEventListener('DOMContentLoaded', function(){
                         <span>-</span>
                     `
                 }
+                if(!agendamentoEncontrado) {
+                    const botao=document.createElement('button')
+                    botao.type='button';botao.textContent='Agendar aqui'
+                    botao.addEventListener('click',()=>window.abrirAgendamentoPresencial(data,horario))
+                    linha.lastElementChild.replaceWith(botao)
+                }
                 tabelaAgendamentos.appendChild(linha)
             })
     
@@ -666,104 +968,15 @@ document.addEventListener('DOMContentLoaded', function(){
         }
     }
 
-    async function carregarDashboard(){
-        try {
-            const respostaAgendamentos = await fetch(API_AGENDAMENTOS)
-            const dadosAgendamentos = await respostaAgendamentos.json()
-
-            const respostaClientes = await fetch(API_CLIENTES, {
-                headers: {
-                    'Authorization': `Bearer ${tokenAdmin}`
-                }
-            })
-            const dadosClientes = await respostaClientes.json()
-
-            const hoje = new Date()
-            const hojeFormatado = hoje.toLocaleDateString('sv-SE')
-
-            const inicioSemana = new Date(hoje)
-            inicioSemana.setDate(hoje.getDate() - hoje.getDay())
-
-            const anoAtual = hoje.getFullYear()
-            const mesAtual = hoje.getMonth()
-
-            const agendamentosConfirmados = dadosAgendamentos.agendamentos.filter(function(agendamento){
-                return agendamento.statusAgendamento === 'confirmado'
-            })
-
-            const agendamentosHoje = agendamentosConfirmados.filter(function(agendamento){
-                return agendamento.data === hojeFormatado
-            })
-
-            const agendamentosSemana = agendamentosConfirmados.filter(function(agendamento){
-                const dataAgendamento = new Date(agendamento.data + 'T00:00:00')
-                return dataAgendamento >= inicioSemana && dataAgendamento <= hoje
-            })
-
-            const agendamentosMes = agendamentosConfirmados.filter(function(agendamento){
-                const dataAgendamento = new Date(agendamento.data + 'T00:00:00')
-                return dataAgendamento.getFullYear() === anoAtual &&
-                    dataAgendamento.getMonth() === mesAtual
-            })
-
-            totalAgendamentosHoje.textContent = agendamentosHoje.length
-            totalClientes.textContent = dadosClientes.clientes.length
-            totalConfirmados.textContent = agendamentosConfirmados.length
-
-            const totalHoje = calcularFaturamento(agendamentosHoje)
-            const totalSemana = calcularFaturamento(agendamentosSemana)
-            const totalMes = calcularFaturamento(agendamentosMes)
-
-            faturamentoHoje.textContent = formatarMoeda(totalHoje)
-            faturamentoSemana.textContent = formatarMoeda(totalSemana)
-            faturamentoMes.textContent = formatarMoeda(totalMes)
-
-            servicoMaisVendido.textContent = encontrarMaisFrequente(
-                agendamentosConfirmados,
-                function(agendamento){
-                    return agendamento.servico?.nome
-                }
-            )
-
-            clienteMaisFrequente.textContent = encontrarMaisFrequente(
-                agendamentosConfirmados,
-                function(agendamento){
-                    return agendamento.cliente?.nome
-                }
-            )
-
-            const agora = new Date()
-
-            const proximos = agendamentosHoje.filter(function(agendamento){
-                const dataHora = new Date(`${agendamento.data}T${agendamento.horario}:00`)
-                return dataHora >= agora
-            })
-
-            proximos.sort(function(a, b){
-                return a.horario.localeCompare(b.horario)
-            })
-
-            if(proximos.length > 0){
-                proximoAtendimento.textContent = `${proximos[0].horario} - ${proximos[0].cliente.nome}`
-            }else{
-                proximoAtendimento.textContent = '-'
-            }
-
-        } catch(error) {
-            console.log(error)
-            alert('Erro ao carregar dashboard financeiro.')
-        }
-    }
-
     window.cancelarAgendamentoAdmin = async function(id){
-        const confirmar = confirm('Tem certeza que deseja remover este agendamento definitivamente?')
+        const confirmar = confirmarExclusao('agendamentos', id)
 
         if(!confirmar){
             return
         }
 
         try {
-            const resposta = await fetch(`${API_AGENDAMENTOS}/${id}/remover-admin`, {
+            const resposta = await requisicaoAPI(`${API_AGENDAMENTOS}/${id}/remover-admin`, {
                 method: 'DELETE',
                 headers: {
                     'Authorization': `Bearer ${tokenAdmin}`
@@ -795,21 +1008,34 @@ document.addEventListener('DOMContentLoaded', function(){
 
     try{
 
-        const respostaClientes = await fetch(API_CLIENTES, {
+        const respostaClientes = await requisicaoAPI(API_CLIENTES, {
         headers: {
             'Authorization': `Bearer ${tokenAdmin}`
         }
     })
         const dadosClientes = await respostaClientes.json()
 
-        const respostaAgendamentos = await fetch(API_AGENDAMENTOS)
+        const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
         const dadosAgendamentos = await respostaAgendamentos.json()
 
+        clientesCarregados = dadosClientes.clientes
+        agendamentosClientes = dadosAgendamentos.agendamentos
+        renderizarClientes()
+    } catch (error) {
+        alert('Erro ao carregar clientes.')
+        console.log(error)
+    }
+    }
+
+    function renderizarClientes() {
+        const filtrados = clientesCarregados.filter(cliente => clienteCorrespondeBusca(cliente, buscaClientes.value))
+        limparBuscaClientes.disabled = !buscaClientes.value
+        resultadoBuscaClientes.textContent = `${filtrados.length} de ${clientesCarregados.length} clientes`
         listaClientes.innerHTML = ''
 
-        dadosClientes.clientes.forEach(function(cliente){
+        filtrados.forEach(function(cliente){
 
-            const agendamentosCliente = dadosAgendamentos.agendamentos.filter(function(agendamento){
+            const agendamentosCliente = agendamentosClientes.filter(function(agendamento){
                 return agendamento.cliente &&
                        agendamento.cliente.id == cliente.id
             })
@@ -836,7 +1062,7 @@ document.addEventListener('DOMContentLoaded', function(){
 
             const listaServicos = servicosRealizados.length > 0
                 ? servicosRealizados.map(function(servico){
-                    return `<li>${servico}</li>`
+                    return `<li>${escaparHTML(servico)}</li>`
                 }).join('')
                 : '<li>Nenhum serviço confirmado</li>'
 
@@ -844,16 +1070,16 @@ document.addEventListener('DOMContentLoaded', function(){
             card.classList.add('card-cliente')
 
             card.innerHTML = `
-                <h3>${cliente.nome}</h3>
+                <h3>${escaparHTML(cliente.nome)}</h3>
 
-                <p><strong>Email:</strong> ${cliente.email}</p>
-                <p><strong>Telefone:</strong> ${cliente.telefone || 'Não informado'}</p>
+                <p><strong>Email:</strong> ${escaparHTML(cliente.email)}</p>
+                <p><strong>Telefone:</strong> ${escaparHTML(cliente.telefone || 'Não informado')}</p>
 
                 <hr>
 
                 <p><strong>Agendamentos confirmados:</strong> ${agendamentosConfirmados.length}</p>
                 <p><strong>Cancelamentos:</strong> ${agendamentosCancelados.length}</p>
-                <p><strong>Última visita:</strong> ${ultimaVisita}</p>
+                <p><strong>Última visita:</strong> ${escaparHTML(ultimaVisita)}</p>
 
                 <p>
                     <strong>Total gasto:</strong>
@@ -876,102 +1102,38 @@ document.addEventListener('DOMContentLoaded', function(){
 
         })
 
-    }catch(error){
-
-        alert('Erro ao carregar clientes.')
-        console.log(error)
-
-    }
-
+        if (!filtrados.length) {
+            const vazio = document.createElement('p')
+            vazio.className = 'estado-vazio'
+            vazio.textContent = clientesCarregados.length ? 'Nenhum cliente encontrado. Tente outro nome ou telefone.' : 'Nenhum cliente cadastrado.'
+            listaClientes.appendChild(vazio)
+        }
     }
 
     async function carregarDashboard(){
-    try {
-        const respostaAgendamentos = await fetch(API_AGENDAMENTOS)
-        const dadosAgendamentos = await respostaAgendamentos.json()
-
-        const respostaClientes = await fetch(API_CLIENTES, {
-            headers: {
-                'Authorization': `Bearer ${tokenAdmin}`
-            }
-        })
-        const dadosClientes = await respostaClientes.json()
-
-        const hoje = new Date()
-        const hojeFormatado = hoje.toLocaleDateString('sv-SE')
-
-        const inicioSemana = new Date(hoje)
-        inicioSemana.setDate(hoje.getDate() - hoje.getDay())
-
-        const anoAtual = hoje.getFullYear()
-        const mesAtual = hoje.getMonth()
-
-        const agendamentosConfirmados = dadosAgendamentos.agendamentos.filter(function(agendamento){
-            return agendamento.statusAgendamento === 'confirmado'
-        })
-
-        const agendamentosHoje = agendamentosConfirmados.filter(function(agendamento){
-            return agendamento.data === hojeFormatado
-        })
-
-        const agendamentosSemana = agendamentosConfirmados.filter(function(agendamento){
-            const dataAgendamento = new Date(agendamento.data + 'T00:00:00')
-            return dataAgendamento >= inicioSemana && dataAgendamento <= hoje
-        })
-
-        const agendamentosMes = agendamentosConfirmados.filter(function(agendamento){
-            const dataAgendamento = new Date(agendamento.data + 'T00:00:00')
-            return dataAgendamento.getFullYear() === anoAtual &&
-                   dataAgendamento.getMonth() === mesAtual
-        })
-
-        totalAgendamentosHoje.textContent = agendamentosHoje.length
-        totalClientes.textContent = dadosClientes.clientes.length
-        totalConfirmados.textContent = agendamentosConfirmados.length
-
-        const totalHoje = calcularFaturamento(agendamentosHoje)
-        const totalSemana = calcularFaturamento(agendamentosSemana)
-        const totalMes = calcularFaturamento(agendamentosMes)
-
-        faturamentoHoje.textContent = formatarMoeda(totalHoje)
-        faturamentoSemana.textContent = formatarMoeda(totalSemana)
-        faturamentoMes.textContent = formatarMoeda(totalMes)
-
-        servicoMaisVendido.textContent = encontrarMaisFrequente(
-            agendamentosConfirmados,
-            function(agendamento){
-                return agendamento.servico?.nome
-            }
-        )
-
-        clienteMaisFrequente.textContent = encontrarMaisFrequente(
-            agendamentosConfirmados,
-            function(agendamento){
-                return agendamento.cliente?.nome
-            }
-        )
-
-        const agora = new Date()
-
-        const proximos = agendamentosHoje.filter(function(agendamento){
-            const dataHora = new Date(`${agendamento.data}T${agendamento.horario}:00`)
-            return dataHora >= agora
-        })
-
-        proximos.sort(function(a, b){
-            return a.horario.localeCompare(b.horario)
-        })
-
-        if(proximos.length > 0){
-            proximoAtendimento.textContent = `${proximos[0].horario} - ${proximos[0].cliente.nome}`
-        }else{
-            proximoAtendimento.textContent = '-'
-        }
-
-    } catch(error) {
-        console.log(error)
-        alert('Erro ao carregar dashboard financeiro.')
-    }
+        try {
+            const respostas=await Promise.all([
+                requisicaoAPI(API_AGENDAMENTOS,{headers:{Authorization:`Bearer ${tokenAdmin}`}}),
+                requisicaoAPI(API_CLIENTES,{headers:{Authorization:`Bearer ${tokenAdmin}`}}),
+                requisicaoAPI('/faturamento/resumo',{headers:{Authorization:`Bearer ${tokenAdmin}`}})
+            ])
+            if(respostas.some(r=>!r.ok)) throw new Error('Falha ao carregar resumo')
+            const [agenda,clientes,resumo]=await Promise.all(respostas.map(r=>r.json()))
+            const confirmados=agenda.agendamentos.filter(a=>a.statusAgendamento==='confirmado')
+            const hoje=confirmados.filter(a=>a.data===resumo.hoje)
+            totalAgendamentosHoje.textContent=hoje.length
+            totalClientes.textContent=clientes.clientes.length
+            totalConfirmados.textContent=confirmados.length
+            faturamentoHoje.textContent=formatarMoeda(resumo.dia.total)
+            faturamentoSemana.textContent=formatarMoeda(resumo.semana.total)
+            faturamentoMes.textContent=formatarMoeda(resumo.mes.total)
+            servicoMaisVendido.textContent=encontrarMaisFrequente(confirmados,a=>a.servico?.nome)
+            clienteMaisFrequente.textContent=encontrarMaisFrequente(confirmados,a=>a.cliente?.nome)
+            const hora=new Date().toLocaleTimeString('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'})
+            const proximos=hoje.filter(a=>a.horario>=hora).sort((a,b)=>a.horario.localeCompare(b.horario))
+            proximoAtendimento.textContent=proximos.length?`${proximos[0].horario} - ${proximos[0].cliente.nome}`:'-'
+            window.dispatchEvent(new CustomEvent('admin-resumo-financeiro',{detail:resumo}))
+        } catch(error) {console.log(error);alert('Erro ao carregar dashboard financeiro.')}
     }
     function calcularFaturamento(listaAgendamentos){
     return listaAgendamentos.reduce(function(total, agendamento){
@@ -1011,15 +1173,19 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
     }
 
     async function carregarAgendaMes(){
+        calendarioAdmin.textContent = 'Carregando agenda…'
         try{
-            const respostaAgendamentos = await fetch(API_AGENDAMENTOS)
+            const respostaAgendamentos = await requisicaoAPI(API_AGENDAMENTOS, {headers: {Authorization: `Bearer ${tokenAdmin}`}})
             const dadosAgendamentos = await respostaAgendamentos.json()
+            const respostaHorarios = await requisicaoAPI(API_HORARIOS)
+            const dadosHorarios = await respostaHorarios.json()
+            const datasExtras = dadosHorarios.datasEspecificas || []
 
             calendarioAdmin.innerHTML = ''
 
             const hoje = new Date()
-            const ano = hoje.getFullYear()
-            const mes = hoje.getMonth()
+            const [ano, numeroMes] = mesAgenda.value.split('-').map(Number)
+            const mes = numeroMes - 1
 
             const quantidadeDias = new Date(ano, mes + 1, 0).getDate()
 
@@ -1035,12 +1201,34 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
                     return agendamento.data === dataFormatada
                 })
 
-                const cardDia = document.createElement('div')
+                const temAgendamentos = agendamentosDoDia.length > 0
+                const podeConfigurar = dataFormatada >= dataExpediente.min
+                const extra = datasExtras.find(item => item.data === dataFormatada)
+                const cardDia = document.createElement(temAgendamentos || podeConfigurar ? 'button' : 'div')
+                cardDia.dataset.data = dataFormatada
                 cardDia.classList.add('dia-calendario')
 
                 if(agendamentosDoDia.length > 0){
                     cardDia.classList.add('dia-com-agendamento')
+                    cardDia.type = 'button'
+                    const dataLegivel = dataFormatada.split('-').reverse().join('/')
+                    cardDia.setAttribute('aria-label', `Ver ${agendamentosDoDia.length} agendamento(s) de ${dataLegivel}`)
+                    cardDia.title = `Ver agendamentos de ${dataLegivel}`
+                    cardDia.addEventListener('click', async () => {
+                        tabelaAgendamentos.textContent = 'Carregando agendamentos…'
+                        inputDataAgendamentoAdmin.value = dataFormatada
+                        if (secaoAgendamentos.classList.contains('escondido')) alternarSecao(secaoAgendamentos)
+                        inputDataAgendamentoAdmin.focus({preventScroll: true})
+                        await carregarTabelaAgendamentos(dataFormatada)
+                    })
                 }
+
+                if (!temAgendamentos && podeConfigurar) {
+                    cardDia.type = 'button'
+                    cardDia.setAttribute('aria-label', `Definir atendimento em ${dataFormatada.split('-').reverse().join('/')}`)
+                    cardDia.addEventListener('click', () => {abrirExpediente(dataFormatada).catch(() => alert('Não foi possível abrir a configuração desta data.'))})
+                }
+                if (extra) cardDia.classList.add('dia-extra')
 
                 if(dataFormatada === hoje.toLocaleDateString('sv-SE')){
                     cardDia.classList.add('dia-hoje')
@@ -1055,11 +1243,17 @@ function encontrarMaisFrequente(listaAgendamentos, pegarValor){
 
                     ${
                         agendamentosDoDia.length > 0
-                        ? `<div class="badge-agendamento">${agendamentosDoDia.length} agendamento(s)</div>`
-                        : `<span>Livre</span>`
+                        ? `<span class="badge-agendamento">${agendamentosDoDia.length} agendamento(s)</span>`
+                        : `<span>${podeConfigurar ? 'Definir atendimento' : 'Livre'}</span>`
                     }
                 `
 
+                if (extra) {
+                    const legenda = document.createElement('span')
+                    legenda.className = 'legenda-data-extra'
+                    legenda.textContent = 'Atendimento extra'
+                    cardDia.appendChild(legenda)
+                }
                 calendarioAdmin.appendChild(cardDia)
             }
 

@@ -3,13 +3,15 @@ const bloqueioDAO = require('../model/bloqueioDAO')
 const agendamentoDAO = require('../model/agendamentoDAO')
 
 const listarHorarios = async function (request, response) {
-    const horarios = await horarioDAO.selectHorarios()
-
-    return response.status(200).json({
-        status: true,
-        quantidade: horarios.length,
-        horarios
-    })
+    const janelaModel = require('../model/janelaAgenda')
+    const [horarios, datas, janelaAgendamento] = await Promise.all([
+        horarioDAO.selectHorarios(), require('../model/registroStore').listar('expedientes'), janelaModel.obter()
+    ])
+    const datasEspecificas = datas.filter(item => item.data >= janelaAgendamento.hoje)
+        .map(({data, inicio, fim, intervalo, trabalha}) => ({data, inicio, fim, intervalo, trabalha}))
+    response.setHeader('Cache-Control', 'no-store')
+    return response.json({status:true, quantidade:horarios.length, horarios, datasEspecificas,
+        janelaAgendamento, datasDisponiveis:janelaModel.listarDatas(horarios,datasEspecificas,janelaAgendamento)})
 }
 
 const atualizarHorario = async function (request, response) {
@@ -26,6 +28,13 @@ const atualizarHorario = async function (request, response) {
             status: false,
             message: 'Informe ao menos um campo para atualizar.'
         })
+    }
+
+    const {horaValida} = require('../model/disponibilidade')
+    if ((inicio !== undefined && !(trabalha === false && inicio === null) && !horaValida(inicio)) || (fim !== undefined && !(trabalha === false && fim === null) && !horaValida(fim)) ||
+        (intervalo !== undefined && (!Number.isInteger(Number(intervalo)) || Number(intervalo) < 1 || Number(intervalo) > 1440)) ||
+        (trabalha !== undefined && typeof trabalha !== 'boolean')) {
+        return response.status(400).json({message: 'Configuração de horário inválida.'})
     }
 
     const horarioAtualizado = {}
@@ -51,129 +60,24 @@ const atualizarHorario = async function (request, response) {
 }
 
 const listarHorariosDisponiveis = async function (request, response) {
-    const data = request.query.data
-
-    if (!data) {
-        return response.status(400).json({
-            status: false,
-            message: 'Informe a data na query string. Exemplo: /horarios/disponiveis?data=2026-06-01'
-        })
+    response.setHeader('Cache-Control', 'no-store')
+    response.vary('Authorization')
+    const opcoes = {idServico: request.query.idServico, ignorarJanela:request.usuario?.tipo === 'admin'}
+    let ignorarId
+    if (request.query.idAgendamento) {
+        const registro = await require('../model/registroStore').buscar('agendamentos', request.query.idAgendamento)
+        if (!registro || (request.usuario.tipo !== 'admin' && String(registro.cliente.id) !== String(request.usuario.id))) {
+            return response.status(404).json({message: 'Agendamento não encontrado.'})
+        }
+        ignorarId = registro.id
+        opcoes.idServico = undefined
+        opcoes.duracao = registro.servico?.duracao
     }
-
-    const dataSelecionada = new Date(data + 'T00:00:00')
-
-    const diasSemana = [
-        'domingo',
-        'segunda',
-        'terça',
-        'quarta',
-        'quinta',
-        'sexta',
-        'sábado'
-    ]
-
-    const diaSemana = diasSemana[dataSelecionada.getDay()]
-
-    const horarios = await horarioDAO.selectHorarios()
-
-    const horarioTrabalho = horarios.find(function (horario) {
-        return horario.diaSemana === diaSemana
-    })
-
-    if (!horarioTrabalho || horarioTrabalho.trabalha === false) {
-        return response.status(200).json({
-            status: true,
-            data,
-            diaSemana,
-            message: 'Não há atendimento neste dia.',
-            horariosDisponiveis: []
-        })
-    }
-
-    const bloqueios = await bloqueioDAO.selectBloqueios()
-    const agendamentos = await agendamentoDAO.selectAgendamentos()
-
-    const diaBloqueado = bloqueios.find(function (bloqueio) {
-        return bloqueio.data === data && bloqueio.diaInteiro === true
-    })
-
-    if (diaBloqueado) {
-        return response.status(200).json({
-            status: true,
-            data,
-            diaSemana,
-            message: 'Este dia está bloqueado.',
-            horariosDisponiveis: []
-        })
-    }
-
-    const horariosGerados = gerarHorarios(
-        horarioTrabalho.inicio,
-        horarioTrabalho.fim,
-        horarioTrabalho.intervalo
-    )
-
-    const horariosDisponiveis = horariosGerados.filter(function (horario) {
-
-        const bloqueado = bloqueios.find(function (bloqueio) {
-
-            if (bloqueio.data !== data) {
-                return false
-            }
-
-            if (bloqueio.diaInteiro === true) {
-                return true
-            }
-
-            return horario >= bloqueio.horarioInicio &&
-                horario < bloqueio.horarioFim
-        })
-
-        const agendado = agendamentos.find(function (agendamento) {
-            return agendamento.data === data &&
-                agendamento.horario === horario &&
-                agendamento.statusAgendamento === 'confirmado'
-        })
-
-        return !bloqueado && !agendado
-    })
-
-    return response.status(200).json({
-        status: true,
-        data,
-        diaSemana,
-        horariosDisponiveis
-    })
+    return response.status(200).json(await require('../model/disponibilidade').consultar(request.query.data, ignorarId, opcoes))
 }
 
-const gerarHorarios = function (inicio, fim, intervalo) {
-    const horarios = []
-
-    let [horaInicio, minutoInicio] = inicio.split(':').map(Number)
-    let [horaFim, minutoFim] = fim.split(':').map(Number)
-
-    let minutosAtuais = horaInicio * 60 + minutoInicio
-    let minutosFim = horaFim * 60 + minutoFim
-
-    while (minutosAtuais < minutosFim) {
-        const hora = Math.floor(minutosAtuais / 60)
-        const minuto = minutosAtuais % 60
-
-        const horarioFormatado =
-            String(hora).padStart(2, '0') +
-            ':' +
-            String(minuto).padStart(2, '0')
-
-        horarios.push(horarioFormatado)
-
-        minutosAtuais += intervalo
-    }
-
-    return horarios
-}
-
-module.exports = {
+module.exports = require('../middlewares/assincrono')({
     listarHorarios,
     atualizarHorario,
     listarHorariosDisponiveis
-}
+})
