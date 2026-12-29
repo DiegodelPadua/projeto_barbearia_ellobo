@@ -61,7 +61,7 @@ async function processarUm(transporte, repeticaoTrava = 0) {
     const trava = crypto.randomUUID()
     try {
         await conexao.beginTransaction()
-        await conexao.query("UPDATE el_lobo_emails SET estado = 'falhou', trava = NULL WHERE estado = 'processando' AND proxima_tentativa <= NOW() AND tentativas >= 5")
+        await conexao.query("UPDATE el_lobo_emails SET estado = 'falhou', trava = NULL, mensagem=IF(destinatario_tipo='senha','',mensagem) WHERE estado = 'processando' AND proxima_tentativa <= NOW() AND tentativas >= 5")
         // Uma concessão de dois minutos permite recuperar trabalho após reinício/deploy.
         const [linhas] = await conexao.query(`SELECT * FROM el_lobo_emails WHERE
             ((estado = 'pendente' AND proxima_tentativa <= NOW()) OR
@@ -80,19 +80,26 @@ async function processarUm(transporte, repeticaoTrava = 0) {
     if (repetirTrava) return processarUm(transporte, repeticaoTrava + 1)
     if (!item) return false
     try {
+        if (item.destinatario_tipo === 'senha') {
+            const [validos] = await pool.execute('SELECT cliente_id FROM el_lobo_recuperacao WHERE pedido_id=? AND expira_em>NOW()',[item.agendamento_id])
+            if (!validos.length) {
+                await pool.execute("UPDATE el_lobo_emails SET estado='expirado',mensagem='',trava=NULL WHERE id=? AND trava=?",[item.id,trava])
+                return true
+            }
+        }
         const info = await transporte.sendMail({
             from: {name: 'Barbearia EL LOBO', address: config.remetente},
             to: item.destinatario, subject: item.assunto, text: item.mensagem,
             messageId: `<ellobo-${item.agendamento_id}-${item.destinatario_tipo}@${config.remetente.split('@')[1]}>`
         })
         if (!info?.accepted?.length || info.rejected?.length) throw Object.assign(new Error('Destinatário recusado'), {code: 'RECIPIENT_REJECTED'})
-        await pool.execute(`UPDATE el_lobo_emails SET estado = 'enviado', trava = NULL, ultimo_erro = NULL
+        await pool.execute(`UPDATE el_lobo_emails SET estado = 'enviado', trava = NULL, ultimo_erro = NULL, mensagem = IF(destinatario_tipo='senha','',mensagem)
             WHERE id = ? AND trava = ?`, [item.id, trava])
     } catch (erro) {
         const codigo = String(erro.code || 'ENVIO_FALHOU').slice(0, 64)
         const tentativas = item.tentativas + 1
         await pool.execute(`UPDATE el_lobo_emails SET estado = ?, trava = NULL, ultimo_erro = ?,
-            proxima_tentativa = DATE_ADD(NOW(), INTERVAL ? SECOND) WHERE id = ? AND trava = ?`,
+            proxima_tentativa = DATE_ADD(NOW(), INTERVAL ? SECOND), mensagem=IF(destinatario_tipo='senha' AND tentativas>=5,'',mensagem) WHERE id = ? AND trava = ?`,
             [tentativas >= 5 ? 'falhou' : 'pendente', codigo, Math.min(3600, 60 * 2 ** item.tentativas), item.id, trava])
         console.error('Aviso por email não enviado:', codigo)
     }

@@ -25,6 +25,9 @@ app.use(['/clientes', '/colaboradores', '/agendamentos', '/bloqueios', '/expedie
 })
 app.use(express.json({limit: '16kb'}))
 
+app.use(require('./middlewares/autenticacao').validarSessaoCliente)
+app.use('/recuperar-senha.html', (request,response,next)=>{response.setHeader('Cache-Control','no-store');response.setHeader('Referrer-Policy','no-referrer');next()})
+
 app.use('/curso', require('./routes/cursoRoutes'))
 app.use('/servicos', servicoRoutes)
 app.use('/colaboradores', colaboradorRoutes)

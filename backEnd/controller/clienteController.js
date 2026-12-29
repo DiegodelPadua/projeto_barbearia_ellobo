@@ -8,6 +8,7 @@ const criarConta = async function (request, response) {
 
     const { nome, email, telefone, senha } = request.body
 
+    if (!require('../services/senhas').senhaValida(senha)) return response.status(400).json({message: 'Use uma senha com pelo menos 8 caracteres e até 72 bytes.'})
     if (![nome, email, telefone, senha].every(valor => typeof valor === 'string' && valor.trim()) || email.length > 254 || senha.length > 72) {
         return response.status(400).json({
             status: false,
@@ -43,7 +44,7 @@ const criarConta = async function (request, response) {
         return response.status(201).json({
             status: true,
             message: 'Conta criada com sucesso.',
-            token: tokens.emitir({id: novoCliente.id, tipo: 'cliente', nome: novoCliente.nome, email: novoCliente.email}),
+            token: tokens.emitir({id: novoCliente.id, tipo: 'cliente', nome: novoCliente.nome, email: novoCliente.email, versaoSenha: 0}),
             cliente: {
                 id: novoCliente.id,
                 nome: novoCliente.nome,
@@ -87,7 +88,7 @@ const loginCliente = async function (request, response) {
         })
     }
 
-    const token = tokens.emitir({id: cliente.id, tipo: 'cliente', nome: cliente.nome, email: cliente.email})
+    const token = tokens.emitir({id: cliente.id, tipo: 'cliente', nome: cliente.nome, email: cliente.email, versaoSenha: cliente.versaoSenha || 0})
 
     return response.status(200).json({
         status: true,

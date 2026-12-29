@@ -24,4 +24,17 @@ const validarTokenAdmin = function(request, response, next) {
     })
 }
 
-module.exports = {validarToken, validarTokenAdmin}
+// Verificação adicional para revogar sessões após troca de senha, inclusive tokens antigos sem versão.
+async function validarSessaoCliente(request,response,next) {
+    const match = /^Bearer ([^\s]+)$/i.exec(request.headers.authorization || '')
+    if (!match) return next()
+    let usuario
+    try {usuario=tokens.verificar(match[1])} catch {return next()}
+    if (usuario.tipo!=='cliente') return next()
+    try {
+        const cliente=await require('../model/registroStore').buscar('clientes',usuario.id)
+        if (!cliente || (usuario.versaoSenha || 0)!==(cliente.versaoSenha || 0)) return response.status(401).json({message:'Sua senha foi alterada. Entre novamente.'})
+        next()
+    } catch(erro) {next(erro)}
+}
+module.exports = {validarToken, validarTokenAdmin, validarSessaoCliente}

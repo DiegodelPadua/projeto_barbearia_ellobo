@@ -156,8 +156,8 @@ formCadastro.addEventListener('submit', async function (event) {
 
     event.preventDefault()
 
-   const senha = document.getElementById('cadastro-senha').value.trim()
-   const confirmarSenha = document.getElementById('cadastro-confirmar-senha').value.trim()
+   const senha = document.getElementById('cadastro-senha').value
+   const confirmarSenha = document.getElementById('cadastro-confirmar-senha').value
 
     if(senha !== confirmarSenha){
         alert('As senhas não conferem.')
@@ -202,7 +202,7 @@ formLogin.addEventListener('submit', async function (event) {
 
     const login = {
         email: document.getElementById('login-email').value.trim(),
-        senha: document.getElementById('login-senha').value.trim()
+        senha: document.getElementById('login-senha').value
     }
 
     const resposta = await requisicaoAPI(`${API_CLIENTES}/login`, {

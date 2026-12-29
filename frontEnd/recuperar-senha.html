@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Nova senha | EL LOBO</title>
+    <link rel="stylesheet" href="./css/style.css">
+    <link rel="stylesheet" href="./css/senhas.css">
+</head>
+<body>
+    <main class="recuperacao-pagina">
+        <a href="/" class="marca-recuperacao">BARBEARIA EL LOBO</a>
+        <form id="form-nova-senha" class="form-login">
+            <h2>Bora renovar seu acesso?</h2>
+            <p>Crie uma nova senha e volte para marcar seu próximo horário.</p>
+            <label for="senha-recuperada">Nova senha (mínimo 8 caracteres)</label>
+            <input type="password" id="senha-recuperada" autocomplete="new-password" minlength="8" maxlength="72" required>
+            <label for="confirmar-recuperada">Confirme a nova senha</label>
+            <input type="password" id="confirmar-recuperada" autocomplete="new-password" minlength="8" maxlength="72" required>
+            <p id="aviso-nova-senha" role="status" aria-live="polite"></p>
+            <button type="submit">Salvar nova senha</button>
+            <a href="/#entrar" class="link-senha">Voltar para o login</a>
+            <a href="/#recuperar" class="link-senha">Preciso de outro link</a>
+        </form>
+    </main>
+    <script src="./js/senhas.js"></script>
+    <script src="./js/mostrar-senha.js"></script>
+</body>
+</html>
